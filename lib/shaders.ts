@@ -9,8 +9,6 @@ import s8GrainVignetteVertRaw from "@/shaders/s8GrainVignette.vert.glsl";
 import s8GrainVignetteFragRaw from "@/shaders/s8GrainVignette.frag.glsl";
 import s7VelocityDistortionVertRaw from "@/shaders/s7VelocityDistortion.vert.glsl";
 import s7VelocityDistortionFragRaw from "@/shaders/s7VelocityDistortion.frag.glsl";
-import toolkitConstellationVertRaw from "@/shaders/toolkitConstellation.vert.glsl";
-import toolkitConstellationFragRaw from "@/shaders/toolkitConstellation.frag.glsl";
 
 const INCLUDE_SIMPLEX_TOKEN = "// @include simplex3d";
 
@@ -48,9 +46,4 @@ export const S8_GRAIN_VIGNETTE_SHADERS = {
 export const S7_VELOCITY_DISTORTION_SHADERS = {
   vertexShader: resolveShaderChunks(s7VelocityDistortionVertRaw),
   fragmentShader: resolveShaderChunks(s7VelocityDistortionFragRaw),
-} as const;
-
-export const TOOLKIT_CONSTELLATION_SHADERS = {
-  vertexShader: resolveShaderChunks(toolkitConstellationVertRaw),
-  fragmentShader: resolveShaderChunks(toolkitConstellationFragRaw),
 } as const;

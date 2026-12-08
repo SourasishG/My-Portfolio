@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import { CanvasPortal } from "@/components/canvas/CanvasPortal";
+import { StarfieldPortal } from "@/components/canvas/StarfieldPortal";
 import { CustomCursor } from "@/components/layout/CustomCursor";
 import { Footer } from "@/components/layout/Footer";
 import { Navigation } from "@/components/layout/Navigation";
@@ -152,6 +153,7 @@ export default function RootLayout({
 
         <SmoothScrollProvider>
           <PersistentFrame />
+          <StarfieldPortal />
           <CanvasPortal />
           <Preloader />
           <Navigation />

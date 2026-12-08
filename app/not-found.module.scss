@@ -5,7 +5,7 @@
   min-height: calc(100dvh - 76px);
   display: grid;
   align-items: center;
-  background-color: $ink;
+  background-color: transparent;
   color: $white;
   padding-block: clamp(6rem, 10vw, 8rem) $space-8;
 }
