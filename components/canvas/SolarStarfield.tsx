@@ -139,12 +139,12 @@ function createCornerAuraSprite(): HTMLCanvasElement {
 
 function buildSprites(dpr: number): StarSprites {
   return {
-    coolWhite: createStarSprite(14, dpr, "rgba(243, 245, 249, 0.85)", "rgba(220, 233, 255, 0.34)", false),
-    softWhite: createStarSprite(14, dpr, "rgba(244, 242, 238, 0.85)", "rgba(244, 242, 238, 0.30)", false),
-    warmBright: createStarSprite(16, dpr, "rgba(255, 238, 224, 0.84)", "rgba(255, 138, 87, 0.38)", false),
-    warmEmber: createStarSprite(16, dpr, "rgba(255, 206, 180, 0.80)", "rgba(255, 91, 31, 0.34)", false),
-    sunCool: createStarSprite(40, dpr, "rgba(248, 250, 255, 0.88)", "rgba(220, 233, 255, 0.36)", true),
-    sunWarm: createStarSprite(40, dpr, "rgba(255, 240, 228, 0.88)", "rgba(255, 138, 87, 0.40)", true),
+    coolWhite: createStarSprite(14, dpr, "rgba(243, 245, 249, 0.72)", "rgba(220, 233, 255, 0.28)", false),
+    softWhite: createStarSprite(14, dpr, "rgba(244, 242, 238, 0.72)", "rgba(244, 242, 238, 0.25)", false),
+    warmBright: createStarSprite(16, dpr, "rgba(255, 238, 224, 0.74)", "rgba(255, 138, 87, 0.34)", false),
+    warmEmber: createStarSprite(16, dpr, "rgba(255, 206, 180, 0.70)", "rgba(255, 91, 31, 0.30)", false),
+    sunCool: createStarSprite(40, dpr, "rgba(248, 250, 255, 0.82)", "rgba(220, 233, 255, 0.32)", true),
+    sunWarm: createStarSprite(40, dpr, "rgba(255, 240, 228, 0.82)", "rgba(255, 138, 87, 0.36)", true),
     cornerAura: createCornerAuraSprite(),
   };
 }
@@ -446,11 +446,11 @@ export function SolarStarfield() {
           subsetCount++;
         }
 
-        // Preserve central typography WCAG AA contrast (attenuates stars inside core text band so blended max lum <= 0.018)
-        const dxCenter = (screenX / w - 0.5) / 0.34;
-        const dyCenter = (screenY / h - 0.5) / 0.38;
+        // Preserve WCAG AA contrast (>= 4.5:1 even for $muted #8A90A0) across typography zones (20%..80%)
+        const dxCenter = (screenX / w - 0.5) / 0.44;
+        const dyCenter = (screenY / h - 0.5) / 0.46;
         const radialNorm = Math.sqrt(dxCenter * dxCenter + dyCenter * dyCenter);
-        const contrastSafety = Math.min(1, 0.24 + Math.max(0, radialNorm - 0.25) * 0.76);
+        const contrastSafety = Math.min(1, 0.24 + Math.max(0, radialNorm - 0.55) * 0.82);
 
         const twinkle = staticOnly
           ? 0.84
@@ -482,7 +482,7 @@ export function SolarStarfield() {
                   ? sprites.warmBright
                   : sprites.warmEmber;
           const drawSize = r * 5.0;
-          ctx.globalAlpha = Math.min(0.62, alpha);
+          ctx.globalAlpha = Math.min(0.46, alpha);
           ctx.drawImage(
             sprite,
             screenX - drawSize * 0.5,
