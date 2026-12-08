@@ -6,6 +6,7 @@ import { useGSAP } from "@gsap/react";
 import { ContourSphereFallback } from "@/components/canvas/fallbacks";
 import { ABOUT_COPY } from "@/content/copy";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useSectionActiveTrigger } from "@/hooks/useSectionActiveTrigger";
 import { ensureGsapRegistered, gsap, ScrollTrigger } from "@/lib/gsap";
 import { useSceneStore } from "@/lib/store";
 import styles from "./About.module.scss";
@@ -26,10 +27,12 @@ export function About() {
   const apertureRef = useRef<HTMLDivElement>(null);
 
   const reducedMotion = useReducedMotion();
+  const gsapArmed = useSectionActiveTrigger(sectionRef);
   const useStaticFallback = useSceneStore((s) => s.useStaticFallback);
 
   useGSAP(
     () => {
+      if (!gsapArmed) return;
       ensureGsapRegistered();
       const sectionEl = sectionRef.current;
       const tracePath = tracePathRef.current;
@@ -110,7 +113,7 @@ export function About() {
         innerCtx?.revert();
       };
     },
-    { scope: sectionRef, dependencies: [reducedMotion], revertOnUpdate: true }
+    { scope: sectionRef, dependencies: [gsapArmed, reducedMotion], revertOnUpdate: true }
   );
 
   return (

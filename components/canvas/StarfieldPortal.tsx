@@ -29,10 +29,10 @@ export function StarfieldPortal() {
     const scheduleMount = () => {
       if ("requestIdleCallback" in window) {
         idleId = window.requestIdleCallback(() => setReadyToMount(true), {
-          timeout: 1200,
+          timeout: 1800,
         });
       } else {
-        timeoutId = setTimeout(() => setReadyToMount(true), 250) as unknown as number;
+        timeoutId = setTimeout(() => setReadyToMount(true), 600) as unknown as number;
       }
     };
 

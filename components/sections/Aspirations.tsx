@@ -12,6 +12,7 @@ import {
   AspirationPillar,
 } from "@/content/copy";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useSectionActiveTrigger } from "@/hooks/useSectionActiveTrigger";
 import { ensureGsapRegistered, gsap, ScrollTrigger } from "@/lib/gsap";
 import { useSceneStore } from "@/lib/store";
 import styles from "./Aspirations.module.scss";
@@ -38,6 +39,7 @@ export function Aspirations() {
   const tracePathRef = useRef<SVGPathElement>(null);
 
   const reducedMotion = useReducedMotion();
+  const gsapArmed = useSectionActiveTrigger(sectionRef);
   const activeSection = useSceneStore((s) => s.activeSection);
   const useStaticFallback = useSceneStore((s) => s.useStaticFallback);
   const chromeArchesReady = useSceneStore((s) => s.chromeArchesReady);
@@ -50,6 +52,7 @@ export function Aspirations() {
 
   useGSAP(
     () => {
+      if (!gsapArmed) return;
       ensureGsapRegistered();
       const sectionEl = sectionRef.current;
       const tracePath = tracePathRef.current;
@@ -127,7 +130,7 @@ export function Aspirations() {
         innerCtx?.revert();
       };
     },
-    { scope: sectionRef, dependencies: [reducedMotion], revertOnUpdate: true }
+    { scope: sectionRef, dependencies: [gsapArmed, reducedMotion], revertOnUpdate: true }
   );
 
   return (

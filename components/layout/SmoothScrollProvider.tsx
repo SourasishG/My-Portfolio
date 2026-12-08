@@ -2,9 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import Lenis from "lenis";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { ensureGsapRegistered, gsap, ScrollTrigger } from "@/lib/gsap";
 import { SectionId, useSceneStore } from "@/lib/store";
 
 const ORDERED_SECTIONS: SectionId[] = [
@@ -21,8 +19,6 @@ const ORDERED_SECTIONS: SectionId[] = [
 /**
  * Resolves the single active home section strictly from current DOM bounding geometry
  * along an upper-mid viewport probe line (`42%` of viewport height).
- * Avoids multi-trigger overlap and stale pin-spacer offsets across instant jumps,
- * Lenis smooth scrolling, native reduced-motion scroll, and resize/refresh passes.
  */
 function syncActiveSection() {
   if (typeof window === "undefined" || window.location.pathname !== "/") return;
@@ -61,9 +57,8 @@ function syncActiveSection() {
 
 /**
  * Single Lenis smooth-scroll owner synced 1:1 with `gsap.ticker` + ScrollTrigger.
- * Also owns deterministic viewport-probe active-section synchronization on `/`.
- * Feeds transient scroll & pointer telemetry into `useSceneStore` with zero React re-renders.
- * Lenis is completely bypassed under `prefers-reduced-motion: reduce`.
+ * Loads Lenis + GSAP dynamically AFTER initial hydration so mobile & initial SSR paint
+ * never pay for smooth-scroll scripts before user interaction.
  */
 export function SmoothScrollProvider({
   children,
@@ -74,9 +69,12 @@ export function SmoothScrollProvider({
   const isLabRoute = pathname?.startsWith("/lab") ?? false;
   const reducedMotion = useReducedMotion();
 
-  // Sync active section immediately upon client route transitions onto "/"
   useEffect(() => {
     if (pathname !== "/") return;
+    if (window.scrollY <= 8) {
+      useSceneStore.getState().setActiveSection("hero");
+      return;
+    }
     const rafId = window.requestAnimationFrame(syncActiveSection);
     return () => window.cancelAnimationFrame(rafId);
   }, [pathname]);
@@ -107,15 +105,8 @@ export function SmoothScrollProvider({
     };
   }, [isLabRoute]);
 
-  // Single Lenis instance synced with GSAP ticker + activeSection geometry observer
   useEffect(() => {
     if (isLabRoute) return;
-    ensureGsapRegistered();
-
-    const onRefresh = () => syncActiveSection();
-    ScrollTrigger.addEventListener("refresh", onRefresh);
-    window.addEventListener("resize", syncActiveSection, { passive: true });
-    const initialRaf = window.requestAnimationFrame(syncActiveSection);
 
     const isTouchOnly =
       typeof window !== "undefined" &&
@@ -133,74 +124,121 @@ export function SmoothScrollProvider({
       };
       window.addEventListener("scroll", onNativeScroll, { passive: true });
       return () => {
-        window.cancelAnimationFrame(initialRaf);
-        ScrollTrigger.removeEventListener("refresh", onRefresh);
-        window.removeEventListener("resize", syncActiveSection);
         window.removeEventListener("scroll", onNativeScroll);
       };
     }
 
-    const lenis = new Lenis({
-      lerp: 0.1,
-      smoothWheel: true,
-      wheelMultiplier: 0.95,
-      touchMultiplier: 1.15,
-    });
+    let cancelled = false;
+    let cleanupDesktop: (() => void) | null = null;
 
-    lenis.on("scroll", (instance: Lenis) => {
-      ScrollTrigger.update();
-      const maxScroll = Math.max(1, instance.limit || 1);
-      const progress = Math.min(1, Math.max(0, instance.scroll / maxScroll));
-      const clampedVelocity = Math.max(-1.5, Math.min(1.5, instance.velocity / 20));
-      useSceneStore.getState().setScrollState(instance.scroll, progress, clampedVelocity);
-      syncActiveSection();
-    });
+    const initDesktopSmoothScroll = async () => {
+      const [{ default: Lenis }, { ensureGsapRegistered, gsap, ScrollTrigger }] =
+        await Promise.all([import("lenis"), import("@/lib/gsap")]);
+      if (cancelled) return;
 
-    // Ensure instant programmatic window.scrollTo jumps sync active section immediately too
-    window.addEventListener("scroll", syncActiveSection, { passive: true });
+      ensureGsapRegistered();
 
-    const onTick = (time: number) => {
-      lenis.raf(time * 1000);
+      const onRefresh = () => syncActiveSection();
+      ScrollTrigger.addEventListener("refresh", onRefresh);
+      window.addEventListener("resize", syncActiveSection, { passive: true });
+
+      const lenis = new Lenis({
+        lerp: 0.1,
+        smoothWheel: true,
+        wheelMultiplier: 0.95,
+        touchMultiplier: 1.15,
+      });
+
+      lenis.on("scroll", (instance) => {
+        ScrollTrigger.update();
+        const maxScroll = Math.max(1, instance.limit || 1);
+        const progress = Math.min(1, Math.max(0, instance.scroll / maxScroll));
+        const clampedVelocity = Math.max(-1.5, Math.min(1.5, instance.velocity / 20));
+        useSceneStore.getState().setScrollState(instance.scroll, progress, clampedVelocity);
+        syncActiveSection();
+      });
+
+      window.addEventListener("scroll", syncActiveSection, { passive: true });
+
+      const onTick = (time: number) => {
+        lenis.raf(time * 1000);
+      };
+      gsap.ticker.add(onTick);
+      gsap.ticker.lagSmoothing(0);
+
+      const onAnchorClick = (event: MouseEvent) => {
+        const target = (event.target as HTMLElement | null)?.closest("a");
+        if (!target) return;
+        const href = target.getAttribute("href");
+        if (!href) return;
+
+        const hashIndex = href.indexOf("#");
+        if (hashIndex === -1) return;
+
+        const pathPart = href.slice(0, hashIndex);
+        if (pathPart && pathPart !== "/" && pathPart !== window.location.pathname) {
+          return;
+        }
+
+        const hashId = href.slice(hashIndex + 1);
+        if (!hashId) return;
+
+        const destEl = document.getElementById(hashId);
+        if (destEl) {
+          event.preventDefault();
+          lenis.scrollTo(destEl, { offset: hashId === "hero" ? 0 : -64 });
+        }
+      };
+
+      document.addEventListener("click", onAnchorClick);
+
+      cleanupDesktop = () => {
+        ScrollTrigger.removeEventListener("refresh", onRefresh);
+        window.removeEventListener("resize", syncActiveSection);
+        window.removeEventListener("scroll", syncActiveSection);
+        document.removeEventListener("click", onAnchorClick);
+        gsap.ticker.remove(onTick);
+        lenis.destroy();
+      };
     };
 
-    gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(0);
-
-    // Smooth anchor navigation when clicking #section links on main landing route
-    const onAnchorClick = (event: MouseEvent) => {
-      const target = (event.target as HTMLElement | null)?.closest("a");
-      if (!target) return;
-      const href = target.getAttribute("href");
-      if (!href) return;
-
-      const hashIndex = href.indexOf("#");
-      if (hashIndex === -1) return;
-
-      const pathPart = href.slice(0, hashIndex);
-      if (pathPart && pathPart !== "/" && pathPart !== window.location.pathname) {
-        return;
-      }
-
-      const hashId = href.slice(hashIndex + 1);
-      if (!hashId) return;
-
-      const destEl = document.getElementById(hashId);
-      if (destEl) {
-        event.preventDefault();
-        lenis.scrollTo(destEl, { offset: hashId === "hero" ? 0 : -64 });
-      }
+    let started = false;
+    const triggerInit = () => {
+      if (started || cancelled) return;
+      started = true;
+      void initDesktopSmoothScroll();
     };
 
-    document.addEventListener("click", onAnchorClick);
+    window.addEventListener("wheel", triggerInit, { passive: true, once: true });
+    window.addEventListener("touchstart", triggerInit, { passive: true, once: true });
+    window.addEventListener("keydown", triggerInit, { passive: true, once: true });
+    const clickStarter = (e: MouseEvent) => {
+      if ((e.target as HTMLElement | null)?.closest("a[href*='#']")) {
+        triggerInit();
+      }
+    };
+    document.addEventListener("click", clickStarter, { capture: true, once: true });
+
+    let idleId: number | null = null;
+    const timerId = window.setTimeout(() => {
+      if ("requestIdleCallback" in window) {
+        idleId = window.requestIdleCallback(triggerInit, { timeout: 1500 });
+      } else {
+        triggerInit();
+      }
+    }, 1800);
 
     return () => {
-      window.cancelAnimationFrame(initialRaf);
-      ScrollTrigger.removeEventListener("refresh", onRefresh);
-      window.removeEventListener("resize", syncActiveSection);
-      window.removeEventListener("scroll", syncActiveSection);
-      document.removeEventListener("click", onAnchorClick);
-      gsap.ticker.remove(onTick);
-      lenis.destroy();
+      cancelled = true;
+      window.removeEventListener("wheel", triggerInit);
+      window.removeEventListener("touchstart", triggerInit);
+      window.removeEventListener("keydown", triggerInit);
+      document.removeEventListener("click", clickStarter, { capture: true });
+      window.clearTimeout(timerId);
+      if (idleId !== null && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      cleanupDesktop?.();
     };
   }, [isLabRoute, reducedMotion]);
 

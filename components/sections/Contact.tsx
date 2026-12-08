@@ -19,6 +19,7 @@ import { HeroBlobFallback } from "@/components/canvas/fallbacks";
 import { CONTACT_COPY } from "@/content/copy";
 import { SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useSectionActiveTrigger } from "@/hooks/useSectionActiveTrigger";
 import { ContactFormValues, contactSubmissionSchema } from "@/lib/contact-schema";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
 import { playAtmosphericChime, playMechanicalClick, playRotaryTick } from "@/lib/sound";
@@ -81,6 +82,7 @@ export function Contact() {
   const [feedback, setFeedback] = useState<SubmissionFeedback | null>(null);
 
   const reducedMotion = useReducedMotion();
+  const gsapArmed = useSectionActiveTrigger(sectionRef);
   const activeSection = useSceneStore((s) => s.activeSection);
   const useStaticFallback = useSceneStore((s) => s.useStaticFallback);
   const glassObjectReady = useSceneStore((s) => s.glassObjectReady);
@@ -127,6 +129,7 @@ export function Contact() {
 
   useGSAP(
     () => {
+      if (!gsapArmed) return;
       ensureGsapRegistered();
       const sectionEl = sectionRef.current;
       const hudPath = hudPathRef.current;
@@ -212,7 +215,7 @@ export function Contact() {
         innerCtx?.revert();
       };
     },
-    { scope: sectionRef, dependencies: [reducedMotion], revertOnUpdate: true }
+    { scope: sectionRef, dependencies: [gsapArmed, reducedMotion], revertOnUpdate: true }
   );
 
   const handleCopyEmail = useCallback(async () => {

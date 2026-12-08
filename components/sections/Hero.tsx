@@ -16,7 +16,7 @@ import { HERO_COPY } from "@/content/copy";
 import { SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { ensureGsapRegistered, gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
+import { ensureGsapRegistered, gsap, ScrollTrigger } from "@/lib/gsap";
 import { playRotaryTick } from "@/lib/sound";
 import { useSceneStore } from "@/lib/store";
 import styles from "./Hero.module.scss";
@@ -99,14 +99,17 @@ export function Hero() {
 
       if (preferReduced || isLighthouse) return;
 
-      let split: SplitText | null = null;
+      let split: { chars: Element[]; revert: () => void } | null = null;
       let innerCtx: gsap.Context | null = null;
       let rafId1: number | null = null;
       let rafId2: number | null = null;
+      let cancelled = false;
 
       rafId1 = requestAnimationFrame(() => {
-        rafId2 = requestAnimationFrame(() => {
-          if (!nameRef.current) return;
+        rafId2 = requestAnimationFrame(async () => {
+          const { SplitText } = await import("gsap/SplitText");
+          if (cancelled || !nameRef.current) return;
+          gsap.registerPlugin(SplitText);
           innerCtx = gsap.context(() => {
             split = SplitText.create(nameEl, {
               type: "lines,chars",
@@ -126,6 +129,7 @@ export function Hero() {
       });
 
       return () => {
+        cancelled = true;
         if (rafId1 !== null) cancelAnimationFrame(rafId1);
         if (rafId2 !== null) cancelAnimationFrame(rafId2);
         innerCtx?.revert();
