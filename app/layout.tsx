@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+
 import { CanvasPortal } from "@/components/canvas/CanvasPortal";
 import { StarfieldPortal } from "@/components/canvas/StarfieldPortal";
 import { CustomCursor } from "@/components/layout/CustomCursor";
@@ -11,25 +11,11 @@ import { SmoothScrollProvider } from "@/components/layout/SmoothScrollProvider";
 import { SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
 import "@/styles/globals.scss";
 
-const geistSans = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist-sans",
-  display: "swap",
-});
 
-const geistMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-geist-mono",
-  display: "swap",
-});
 
-const instrumentSerif = Instrument_Serif({
-  weight: "400",
-  subsets: ["latin"],
-  style: ["normal", "italic"],
-  variable: "--font-serif",
-  display: "swap",
-});
+
+
+
 
 const rawSiteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
@@ -119,7 +105,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable}`}
+      className=""
       suppressHydrationWarning
     >
       <head>
