@@ -153,7 +153,7 @@ export default function RootLayout({
 
         <SmoothScrollProvider>
           <PersistentFrame />
-          <StarfieldPortal />
+          {null}
           <CanvasPortal />
           <Preloader />
           <Navigation />
