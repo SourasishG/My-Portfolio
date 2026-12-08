@@ -1060,3 +1060,24 @@ All star properties live in flat pre-allocated typed arrays (`Float32Array` / `U
    **A:** SVG text scales uniformly with container size (`9px` inside a `600` viewBox shrinks to `~4.9 px` CSS on a `327 px` mobile stage and risks clipping at SVG bounds). Positioned HTML spans obey responsive typography (`rem` units, stacking at `< 640 px`) and stay sharp at WCAG AA/AAA sizes across all viewports.
 3. **Q:** *How do you keep a hero CTA visible above the fold on short `720 px` laptops without cramping `1080p` screens?*  
    **A:** Combine viewport-height-aware `clamp()` sizing on the centerpiece stage (`clamp(192px, 31vh, 290px)`) with compact `vh`-scaled spacing gaps so short viewports compress gracefully while taller viewports expand back out cleanly.
+
+---
+
+## Module 33 — Restoring the Large Compass Portrait & Background Dot Grid (`Hero.module.scss`, `Hero.tsx`, `PortraitHalftone.module.scss`, `e2PortraitHalftone.frag.glsl`)
+
+### 1. What Controlled the Portrait & Dial Size
+- In `Hero.module.scss`, `.centralStageWrap` was capped with `width: min(52vw, clamp(192px, 31vh, 290px))`, while `.portraitCenterCard` was `68%` inside it. That constrained the portrait diameter to `~125–195 px` across mobile (`360–390 px`) and short laptop screens (`1440×720`/`900`).
+- Removing the restrictive `vh` ceiling and setting responsive `clamp()` geometry (`min(78vw, 300px)` portrait on `< 640 px` mobile; `clamp(368px, 21.8vw + 200px, 576px)` outer dial with `62.5%` = `1 / 1.6×` portrait on `>= 640 px`) restored the target diameters (`~298 px` at `390`, `~263 px` at `1024`, `~319 px` at `1440`, `~358 px` at `1920`) while keeping a `1:1` circle and zero horizontal overflow or layout shift.
+
+### 2. Why `clamp()` Is Used Instead of Fixed Pixels
+- `clamp(min, preferred, max)` provides a continuous fluid curve between desktop breakpoints (`1024 px` → `1440 px` → `1920 px`) using a linear viewport slope (`21.8vw + 200px`), while locking hard safety bounds at the smallest (`368 px` dial / `230 px` portrait) and widest (`576 px` dial / `360 px` portrait) screens so the compass dial scales proportionally without media-query jumps or clipping.
+
+### 3. What the Halftone Strength & Dot-Grid Separation Control
+- Previously, `.dotScreenOverlay` in CSS painted white dots **above** `<Image>` (`PortraitFallback`), and `e2PortraitHalftone.frag.glsl` blended `0.55` dark halftone blocks directly across skin and eyes while discarding background alpha (`if (tex.a < 0.05) discard`).
+- Placing `.dotScreenOverlay` behind `.fallbackImage` (`z-index: 0 < 1`) in DOM fallback and reducing the foreground halftone mix to a subtle `0.06` in WebGL while drawing the regular `vUv * 40.0` dot grid **strictly over the dark interior behind `tex.a`** keeps facial features crisp and sharp while retaining the technical sniper-scope backdrop.
+
+### Interview Questions & Model Answers
+1. **Q:** *Why did keeping `31vh` inside a portrait container `clamp()` shrink the Hero portrait too aggressively on `1440×720` and `1440×900` laptops?*  
+   **A:** On a `720 px` or `900 px` height laptop, `31vh` is `223–279 px`, which caps the outer dial even though `1440 px` horizontal space easily accommodates a `514 px` dial (`319 px` inner portrait). Using a viewport-width `clamp()` lets the visual centerpiece hold its scale cleanly while letting sections flow naturally down the page (`min-height: 100dvh`).
+2. **Q:** *How do you synchronize a CSS background dot grid on a static `next/image` fallback with a desktop Three.js `ShaderMaterial` so the transition feels seamless?*  
+   **A:** Render the background radial gradient and dot grid at `z-index: 0` strictly behind the transparent portrait cutout (`z-index: 1`) in DOM fallback, and compute the exact same circular mask, `Y` shoulder framing offset (`+3%`), and background dot pattern over `(1.0 - tex.a)` in the GLSL fragment shader before compositing the clean foreground silhouette on top.
