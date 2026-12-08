@@ -139,12 +139,12 @@ function createCornerAuraSprite(): HTMLCanvasElement {
 
 function buildSprites(dpr: number): StarSprites {
   return {
-    coolWhite: createStarSprite(16, dpr, "rgba(243, 245, 249, 0.96)", "rgba(220, 233, 255, 0.45)", false),
-    softWhite: createStarSprite(16, dpr, "rgba(244, 242, 238, 0.96)", "rgba(244, 242, 238, 0.38)", false),
-    warmBright: createStarSprite(18, dpr, "rgba(255, 242, 232, 0.95)", "rgba(255, 138, 87, 0.52)", false),
-    warmEmber: createStarSprite(18, dpr, "rgba(255, 214, 192, 0.9)", "rgba(255, 91, 31, 0.46)", false),
-    sunCool: createStarSprite(44, dpr, "rgba(255, 255, 255, 1)", "rgba(220, 233, 255, 0.48)", true),
-    sunWarm: createStarSprite(44, dpr, "rgba(255, 246, 238, 1)", "rgba(255, 138, 87, 0.52)", true),
+    coolWhite: createStarSprite(14, dpr, "rgba(243, 245, 249, 0.85)", "rgba(220, 233, 255, 0.34)", false),
+    softWhite: createStarSprite(14, dpr, "rgba(244, 242, 238, 0.85)", "rgba(244, 242, 238, 0.30)", false),
+    warmBright: createStarSprite(16, dpr, "rgba(255, 238, 224, 0.84)", "rgba(255, 138, 87, 0.38)", false),
+    warmEmber: createStarSprite(16, dpr, "rgba(255, 206, 180, 0.80)", "rgba(255, 91, 31, 0.34)", false),
+    sunCool: createStarSprite(40, dpr, "rgba(248, 250, 255, 0.88)", "rgba(220, 233, 255, 0.36)", true),
+    sunWarm: createStarSprite(40, dpr, "rgba(255, 240, 228, 0.88)", "rgba(255, 138, 87, 0.40)", true),
     cornerAura: createCornerAuraSprite(),
   };
 }
@@ -164,7 +164,6 @@ export function SolarStarfield() {
   const reducedMotion = useReducedMotion();
   const preloaderDone = useSceneStore((s) => s.preloaderDone);
   const motionEnabled = useSceneStore((s) => s.motionEnabled);
-  const storeGpuTier = useSceneStore((s) => s.gpuTier);
 
   const [contextFailed, setContextFailed] = useState(false);
 
@@ -247,11 +246,11 @@ export function SolarStarfield() {
     const st = engineRef.current;
     const isAnimated = motionEnabled && !reducedMotion;
 
-    const rebuildField = (vw: number, vh: number) => {
+    const rebuildField = (vw: number, vh: number, gpuTierSnapshot: GpuTierLevel) => {
       const safeW = Math.max(320, vw);
       const safeH = Math.max(320, vh);
       const nextDpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const resolved = resolveTier(safeW, useSceneStore.getState().gpuTier);
+      const resolved = resolveTier(safeW, gpuTierSnapshot);
 
       const sizeChanged = Math.abs(st.width - safeW) > 1 || Math.abs(st.height - safeH) > 1;
       const dprChanged = Math.abs(st.dpr - nextDpr) > 0.01 || !st.sprites;
@@ -291,7 +290,6 @@ export function SolarStarfield() {
         const wrapW = safeW + PAD * 2;
         const wrapH = safeH + PAD * 2;
         const sunTarget = resolved.tier === "high" ? 5 : resolved.tier === "mid" ? 4 : 3;
-        let sunsPlaced = 0;
 
         for (let i = 0; i < count; i++) {
           const rLayer = seeded01(i, 1);
@@ -303,16 +301,16 @@ export function SolarStarfield() {
           st.twinkleSpeed[i] = 0.45 + seeded01(i, 5) * 1.15;
           st.wobbleSpeed[i] = 0.25 + seeded01(i, 6) * 0.45;
 
-          const sizeBoost = resolved.isMobile ? 1.25 : 1.0;
+          const sizeBoost = resolved.isMobile ? 1.2 : 1.0;
           if (l === 0) {
-            st.radius[i] = (0.55 + seeded01(i, 7) * 0.45) * sizeBoost;
-            st.baseAlpha[i] = 0.22 + seeded01(i, 8) * 0.22;
+            st.radius[i] = (0.52 + seeded01(i, 7) * 0.42) * sizeBoost;
+            st.baseAlpha[i] = 0.2 + seeded01(i, 8) * 0.2;
           } else if (l === 1) {
-            st.radius[i] = (0.85 + seeded01(i, 7) * 0.55) * sizeBoost;
-            st.baseAlpha[i] = 0.36 + seeded01(i, 8) * 0.25;
+            st.radius[i] = (0.8 + seeded01(i, 7) * 0.5) * sizeBoost;
+            st.baseAlpha[i] = 0.34 + seeded01(i, 8) * 0.22;
           } else {
-            st.radius[i] = (1.2 + seeded01(i, 7) * 0.72) * sizeBoost;
-            st.baseAlpha[i] = 0.52 + seeded01(i, 8) * 0.26;
+            st.radius[i] = (1.1 + seeded01(i, 7) * 0.62) * sizeBoost;
+            st.baseAlpha[i] = 0.46 + seeded01(i, 8) * 0.22;
           }
 
           // ~89% cool/soft white, ~11% warm solar tint (#FF8A57 / #FF5B1F)
@@ -326,15 +324,28 @@ export function SolarStarfield() {
           } else {
             st.tint[i] = 3;
           }
+          st.isSun[i] = 0;
+        }
 
-          if (l === 2 && sunsPlaced < sunTarget && i % Math.max(4, Math.floor(count / sunTarget / 6)) === 0) {
-            st.isSun[i] = 1;
-            st.radius[i] = (resolved.isMobile ? 1.85 : 2.05) + seeded01(i, 10) * 0.45;
-            st.baseAlpha[i] = 0.62;
-            sunsPlaced++;
-          } else {
-            st.isSun[i] = 0;
-          }
+        // Place bright suns intentionally along outer sky framing margins (avoiding central text overlap)
+        const sunSlots: Array<[number, number, number]> = [
+          [0.08, 0.14, 1], // upper-left warm sun
+          [0.91, 0.22, 0], // upper-right cool sun
+          [0.11, 0.78, 0], // lower-left cool sun
+          [0.88, 0.84, 1], // lower-right warm sun
+          [0.05, 0.46, 0], // left-mid perimeter cool sun
+        ];
+        const sunStart = Math.max(0, count - sunTarget);
+        for (let s = 0; s < sunTarget; s++) {
+          const idx = sunStart + s;
+          const [fx, fy, warm] = sunSlots[s % sunSlots.length];
+          st.layer[idx] = 2;
+          st.x[idx] = safeW * fx;
+          st.y[idx] = safeH * fy;
+          st.radius[idx] = (resolved.isMobile ? 1.65 : 1.9) + s * 0.08;
+          st.baseAlpha[idx] = 0.52;
+          st.tint[idx] = warm ? 2 : 0;
+          st.isSun[idx] = 1;
         }
       }
     };
@@ -435,14 +446,14 @@ export function SolarStarfield() {
           subsetCount++;
         }
 
-        // Preserve central typography WCAG AA contrast with soft center attenuation (0.78 center -> 1.0 edge)
-        const dxCenter = (screenX / w - 0.5) * 1.45;
-        const dyCenter = (screenY / h - 0.5) * 1.45;
-        const centerDistSq = dxCenter * dxCenter + dyCenter * dyCenter;
-        const contrastSafety = Math.min(1, 0.78 + centerDistSq * 0.26);
+        // Preserve central typography WCAG AA contrast (attenuates stars inside core text band so blended max lum <= 0.018)
+        const dxCenter = (screenX / w - 0.5) / 0.34;
+        const dyCenter = (screenY / h - 0.5) / 0.38;
+        const radialNorm = Math.sqrt(dxCenter * dxCenter + dyCenter * dyCenter);
+        const contrastSafety = Math.min(1, 0.24 + Math.max(0, radialNorm - 0.25) * 0.76);
 
         const twinkle = staticOnly
-          ? 0.86
+          ? 0.84
           : 0.64 + 0.36 * Math.sin(simT * st.twinkleSpeed[i] + st.phase[i]);
         const alpha = st.baseAlpha[i] * twinkle * contrastSafety;
 
@@ -452,8 +463,8 @@ export function SolarStarfield() {
 
         if (sun) {
           const sunSprite = tintIdx >= 2 ? sprites.sunWarm : sprites.sunCool;
-          const drawSize = r * 14.5;
-          ctx.globalAlpha = Math.min(0.74, alpha * 1.08);
+          const drawSize = r * 14.0;
+          ctx.globalAlpha = Math.min(0.62, alpha * 1.15);
           ctx.drawImage(
             sunSprite,
             screenX - drawSize * 0.5,
@@ -470,8 +481,8 @@ export function SolarStarfield() {
                 : tintIdx === 2
                   ? sprites.warmBright
                   : sprites.warmEmber;
-          const drawSize = r * 5.2;
-          ctx.globalAlpha = Math.min(0.68, alpha);
+          const drawSize = r * 5.0;
+          ctx.globalAlpha = Math.min(0.62, alpha);
           ctx.drawImage(
             sprite,
             screenX - drawSize * 0.5,
@@ -568,14 +579,34 @@ export function SolarStarfield() {
       ctx.globalAlpha = 1;
     };
 
-    rebuildField(window.innerWidth, window.innerHeight);
+    const preservedTier: GpuTierLevel =
+      st.count > 0
+        ? st.tier === "high"
+          ? "high"
+          : st.tier === "mid"
+            ? "mid"
+            : "low"
+        : isAnimated
+          ? useSceneStore.getState().gpuTier
+          : "mid";
+    rebuildField(window.innerWidth, window.innerHeight, preservedTier);
     drawFrame(0, !isAnimated);
 
     let resizeTimer: number | null = null;
     const handleResize = () => {
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
-        rebuildField(window.innerWidth, window.innerHeight);
+        const tierNow: GpuTierLevel =
+          st.count > 0 && !isAnimated
+            ? st.tier === "high"
+              ? "high"
+              : st.tier === "mid"
+                ? "mid"
+                : "low"
+            : isAnimated
+              ? useSceneStore.getState().gpuTier
+              : "mid";
+        rebuildField(window.innerWidth, window.innerHeight, tierNow);
         drawFrame(0, !isAnimated || document.hidden);
       }, 150);
     };
@@ -601,13 +632,24 @@ export function SolarStarfield() {
     }
     document.addEventListener("visibilitychange", onVisibilityChange);
 
+    // Only react to post-mount GPU tier discovery while animation is enabled (never pop static frames)
+    const unsubTier = isAnimated
+      ? useSceneStore.subscribe((state, prev) => {
+          if (state.gpuTier !== prev.gpuTier) {
+            rebuildField(window.innerWidth, window.innerHeight, state.gpuTier);
+            drawFrame(0, false);
+          }
+        })
+      : undefined;
+
     return () => {
+      unsubTier?.();
       gsap.ticker.remove(onTick);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("resize", handleResize);
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
     };
-  }, [isLabRoute, motionEnabled, reducedMotion, storeGpuTier]);
+  }, [isLabRoute, motionEnabled, reducedMotion]);
 
   if (isLabRoute) {
     return null;
