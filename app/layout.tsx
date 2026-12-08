@@ -154,7 +154,7 @@ export default function RootLayout({
         <SmoothScrollProvider>
           <PersistentFrame />
           {null}
-          <CanvasPortal />
+          {null}
           <Preloader />
           <Navigation />
           {children}
