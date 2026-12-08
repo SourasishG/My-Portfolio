@@ -120,7 +120,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(0.25rem, 0.55vh, 0.5rem);
+  gap: clamp(0.3rem, 0.55vh, 0.5rem);
   max-width: 780px;
   margin-inline: auto;
   padding: 0.2rem 1rem;
@@ -145,13 +145,18 @@
 }
 
 .heroTitle {
-  font-size: clamp(2.1rem, 4.6vw, 4.35rem);
+  font-size: clamp(1.78rem, 8.2vw, 2.35rem);
   font-weight: 700;
-  line-height: 0.94;
+  line-height: 1.02;
   letter-spacing: -0.04em;
   color: #ffffff;
   text-transform: uppercase;
   margin: 0;
+
+  @include respond-up($bp-sm) {
+    font-size: clamp(2.2rem, 4.6vw, 4.35rem);
+    line-height: 0.96;
+  }
 }
 
 .nameSans {
