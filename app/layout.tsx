@@ -159,7 +159,7 @@ export default function RootLayout({
           <Navigation />
           {children}
           <Footer />
-          <CustomCursor />
+          {null}
         </SmoothScrollProvider>
       </body>
     </html>
