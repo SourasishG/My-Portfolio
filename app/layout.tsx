@@ -155,7 +155,7 @@ export default function RootLayout({
           <PersistentFrame />
           {null}
           {null}
-          <Preloader />
+          {null}
           <Navigation />
           {children}
           <Footer />

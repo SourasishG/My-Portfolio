@@ -88,7 +88,7 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   useStaticFallback: false,
   motionEnabled: true,
   soundEnabled: false,
-  preloaderDone: false,
+  preloaderDone: true,
   canvasReady: false,
 
   setScrollState: (scrollY, scrollProgress, velocity) => {
