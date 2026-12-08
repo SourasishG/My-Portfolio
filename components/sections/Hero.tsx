@@ -207,7 +207,10 @@ export function Hero() {
         {/* Top Minimal Telemetry HUD */}
         <div className={styles.topHud}>
           <div className={styles.hudGroup}>
-            <span className={styles.hudTag}>{HERO_COPY.sectionTag}</span>
+            <span className={styles.hudTag}>
+              <span className={styles.hudIndex}>[{HERO_COPY.sectionIndex}]</span>{" "}
+              <span className={styles.hudTagText}>{HERO_COPY.sectionTag}</span>
+            </span>
             <span className={styles.coords}>{SITE_IDENTITY.coordinates}</span>
           </div>
 
@@ -227,18 +230,45 @@ export function Hero() {
           </h1>
 
           <p className={`${styles.manifesto} hero-headline`}>
-            {HERO_COPY.manifesto}
-            <span className={styles.terminalCursor} aria-hidden="true">
-              ▮
+            {HERO_COPY.manifesto.slice(0, HERO_COPY.manifesto.lastIndexOf(" ") + 1)}
+            <span className={styles.manifestoEnd}>
+              {HERO_COPY.manifesto.slice(HERO_COPY.manifesto.lastIndexOf(" ") + 1)}
+              <span className={styles.terminalCursor} aria-hidden="true">
+                ▮
+              </span>
             </span>
           </p>
 
           <p className={`${styles.bio} hero-sub`}>{HERO_COPY.supportingCopy}</p>
         </header>
 
-        {/* Central Grand Rotary Tuner Stage (Luka Skhiladze Style) */}
+        {/* Central Grand Rotary Tuner Stage */}
         <div className={styles.centralStageWrap} ref={rotaryStageRef}>
-          {/* Luka-inspired 360° Calibrated Rotary Tuner SVG Overlay */}
+          {/* High-Contrast WCAG AA Orbital Degree Callouts */}
+          <span className={`${styles.dialLabel} ${styles.dialLabelN}`} aria-hidden="true">000° · REST APIS</span>
+          <span className={`${styles.dialLabel} ${styles.dialLabelNE}`} aria-hidden="true">
+            <span className={styles.dialDeg}>060°</span>
+            <span className={styles.dialSep} aria-hidden="true"> · </span>
+            <span>POSTGRESQL</span>
+          </span>
+          <span className={`${styles.dialLabel} ${styles.dialLabelSE}`} aria-hidden="true">
+            <span className={styles.dialDeg}>120°</span>
+            <span className={styles.dialSep} aria-hidden="true"> · </span>
+            <span>AWS DEVOPS</span>
+          </span>
+          <span className={`${styles.dialLabel} ${styles.dialLabelS}`} aria-hidden="true">180° · GLSL SHADERS</span>
+          <span className={`${styles.dialLabel} ${styles.dialLabelSW}`} aria-hidden="true">
+            <span className={styles.dialDeg}>240°</span>
+            <span className={styles.dialSep} aria-hidden="true"> · </span>
+            <span>APPLIED AI</span>
+          </span>
+          <span className={`${styles.dialLabel} ${styles.dialLabelNW}`} aria-hidden="true">
+            <span className={styles.dialDeg}>300°</span>
+            <span className={styles.dialSep} aria-hidden="true"> · </span>
+            <span>REACT 19</span>
+          </span>
+
+          {/* Calibrated 360° Rotary Tuner SVG Overlay */}
           <svg
             className={styles.rotaryDialSvg}
             viewBox="0 0 600 600"
@@ -246,38 +276,30 @@ export function Hero() {
             aria-hidden="true"
           >
             {/* Concentric Radar Rings */}
-            <circle cx="300" cy="300" r="290" stroke="rgba(255, 255, 255, 0.05)" strokeWidth="1" />
-            <circle cx="300" cy="300" r="280" stroke="rgba(255, 255, 255, 0.12)" strokeWidth="1" strokeDasharray="3 9" />
-            <circle cx="300" cy="300" r="268" stroke="rgba(77, 168, 255, 0.22)" strokeWidth="1" />
-            <circle cx="300" cy="300" r="198" stroke="rgba(255, 255, 255, 0.08)" strokeWidth="1" strokeDasharray="2 6" />
+            <circle cx="300" cy="300" r="290" stroke="rgba(255, 255, 255, 0.06)" strokeWidth="1" />
+            <circle cx="300" cy="300" r="276" stroke="rgba(255, 255, 255, 0.14)" strokeWidth="1" strokeDasharray="3 9" />
+            <circle cx="300" cy="300" r="258" stroke="rgba(77, 168, 255, 0.24)" strokeWidth="1" />
+            <circle cx="300" cy="300" r="196" stroke="rgba(255, 255, 255, 0.1)" strokeWidth="1" strokeDasharray="2 6" />
 
             {/* Cardinal Axes */}
-            <line x1="300" y1="8" x2="300" y2="28" stroke="#FF5B1F" strokeWidth="2" />
-            <line x1="300" y1="572" x2="300" y2="592" stroke="rgba(255, 255, 255, 0.3)" strokeWidth="1" />
-            <line x1="8" y1="300" x2="28" y2="300" stroke="rgba(255, 255, 255, 0.3)" strokeWidth="1" />
-            <line x1="572" y1="300" x2="592" y2="300" stroke="rgba(255, 255, 255, 0.3)" strokeWidth="1" />
+            <line x1="300" y1="10" x2="300" y2="30" stroke="rgba(184, 188, 200, 0.55)" strokeWidth="1.5" />
+            <line x1="300" y1="570" x2="300" y2="590" stroke="rgba(255, 255, 255, 0.3)" strokeWidth="1" />
+            <line x1="10" y1="300" x2="30" y2="300" stroke="rgba(255, 255, 255, 0.3)" strokeWidth="1" />
+            <line x1="570" y1="300" x2="590" y2="300" stroke="rgba(255, 255, 255, 0.3)" strokeWidth="1" />
 
             {/* Sector Radial Lines */}
-            <line x1="300" y1="300" x2="534" y2="165" stroke="rgba(255, 255, 255, 0.06)" strokeWidth="1" strokeDasharray="4 8" />
-            <line x1="300" y1="300" x2="534" y2="435" stroke="rgba(255, 255, 255, 0.06)" strokeWidth="1" strokeDasharray="4 8" />
-            <line x1="300" y1="300" x2="66" y2="435" stroke="rgba(255, 255, 255, 0.06)" strokeWidth="1" strokeDasharray="4 8" />
-            <line x1="300" y1="300" x2="66" y2="165" stroke="rgba(255, 255, 255, 0.06)" strokeWidth="1" strokeDasharray="4 8" />
+            <line x1="300" y1="300" x2="528" y2="168" stroke="rgba(255, 255, 255, 0.07)" strokeWidth="1" strokeDasharray="4 8" />
+            <line x1="300" y1="300" x2="528" y2="432" stroke="rgba(255, 255, 255, 0.07)" strokeWidth="1" strokeDasharray="4 8" />
+            <line x1="300" y1="300" x2="72" y2="432" stroke="rgba(255, 255, 255, 0.07)" strokeWidth="1" strokeDasharray="4 8" />
+            <line x1="300" y1="300" x2="72" y2="168" stroke="rgba(255, 255, 255, 0.07)" strokeWidth="1" strokeDasharray="4 8" />
 
-            {/* Degree & Sector Callouts */}
-            <text x="300" y="44" fill="#FF5B1F" fontSize="10" letterSpacing="0.14em" fontFamily="var(--font-mono)" textAnchor="middle">000° // NORTH · APIS</text>
-            <text x="548" y="160" fill="rgba(255, 255, 255, 0.55)" fontSize="9" letterSpacing="0.1em" fontFamily="var(--font-mono)" textAnchor="start">060° // SYSTEMS</text>
-            <text x="548" y="445" fill="rgba(255, 255, 255, 0.55)" fontSize="9" letterSpacing="0.1em" fontFamily="var(--font-mono)" textAnchor="start">120° // AWS INFRA</text>
-            <text x="300" y="582" fill="rgba(255, 255, 255, 0.55)" fontSize="9" letterSpacing="0.1em" fontFamily="var(--font-mono)" textAnchor="middle">180° // SOUTH · SHADERS</text>
-            <text x="52" y="445" fill="rgba(255, 255, 255, 0.55)" fontSize="9" letterSpacing="0.1em" fontFamily="var(--font-mono)" textAnchor="end">240° // AI AGENTS</text>
-            <text x="52" y="160" fill="rgba(255, 255, 255, 0.55)" fontSize="9" letterSpacing="0.1em" fontFamily="var(--font-mono)" textAnchor="end">300° // REACT 19</text>
-
-            {/* Interactive Rotating Pointer Needle */}
+            {/* Interactive Rotating Pointer Needle (only tether dot keeps ember accent) */}
             <g
               ref={dialNeedleRef}
               style={{ transformOrigin: "300px 300px", transition: "none" }}
             >
-              <line x1="300" y1="300" x2="300" y2="35" stroke="#FF5B1F" strokeWidth="1.5" strokeDasharray="3 4" />
-              <circle cx="300" cy="35" r="5" fill="#FF5B1F" filter="drop-shadow(0 0 6px rgba(255, 91, 31, 0.8))" />
+              <line x1="300" y1="300" x2="300" y2="42" stroke="rgba(184, 188, 200, 0.52)" strokeWidth="1.25" strokeDasharray="3 4" />
+              <circle cx="300" cy="42" r="5" fill="#FF5B1F" filter="drop-shadow(0 0 6px rgba(255, 91, 31, 0.7))" />
             </g>
           </svg>
 
@@ -355,7 +377,7 @@ export function Hero() {
 
           <Link href="/#about" className={styles.scrollCue}>
             <span className={styles.scrollTick} aria-hidden="true" />
-            <span>SCROLL TO TUNE IN</span>
+            <span>{HERO_COPY.scrollCue}</span>
             <ArrowDown size={14} aria-hidden="true" />
           </Link>
         </div>
