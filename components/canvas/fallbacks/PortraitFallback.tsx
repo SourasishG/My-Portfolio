@@ -28,7 +28,7 @@ export function PortraitFallback({
           sizes="(max-width: 640px) 232px, 280px"
           priority={priority}
           fetchPriority={priority ? "high" : undefined}
-          decoding="async"
+          decoding="sync"
           placeholder="blur"
           blurDataURL={PORTRAIT_BLUR_DATA_URL}
           className={styles.fallbackImage}
