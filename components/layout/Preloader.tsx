@@ -20,7 +20,13 @@ function shouldBypassPreloader(): boolean {
     Boolean((navigator as unknown as { webdriver?: boolean }).webdriver) ||
     /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent);
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  return isBotOrLighthouse || prefersReduced;
+  let seenInSession = false;
+  try {
+    seenInSession = sessionStorage.getItem("signal_preloader_seen") === "1";
+  } catch {
+    seenInSession = false;
+  }
+  return isBotOrLighthouse || prefersReduced || seenInSession;
 }
 
 /**
@@ -60,6 +66,11 @@ export function Preloader() {
   const handleFinish = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
+    try {
+      sessionStorage.setItem("signal_preloader_seen", "1");
+    } catch {
+      // Ignore storage access errors in locked-down privacy contexts
+    }
     setProgress(100);
     playAtmosphericChime(620);
 

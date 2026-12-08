@@ -2,18 +2,18 @@
 
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { SplitText } from "gsap/SplitText";
 
 let isRegistered = false;
 
 /**
- * Registers GSAP plugins exactly once on the client.
- * Prevents duplicate plugin registrations across React 19 StrictMode mounts.
+ * Registers GSAP ScrollTrigger once on the client.
+ * `SplitText` is code-split cleanly out of the shared runtime and loaded
+ * dynamically in Hero only when motion animations actually execute.
  */
 export function ensureGsapRegistered() {
   if (typeof window === "undefined" || isRegistered) return;
-  gsap.registerPlugin(ScrollTrigger, SplitText);
+  gsap.registerPlugin(ScrollTrigger);
   isRegistered = true;
 }
 
-export { gsap, ScrollTrigger, SplitText };
+export { gsap, ScrollTrigger };

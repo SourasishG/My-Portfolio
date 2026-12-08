@@ -49,14 +49,16 @@ void main() {
   float fw = clamp(fwidth(distToCenter), 0.008, 0.038);
   float dotMask = 1.0 - smoothstep(targetRadius - fw, targetRadius + fw, distToCenter);
 
-  // Interactive cursor reveal lens (in 1:1 UV space)
+  // Interactive cursor reveal lens (subtle on idle center, crisp on pointer move)
+  float pointerActive = smoothstep(0.015, 0.08, length(uPointer - 0.5));
   float distToPointer = length(vUv - uPointer);
-  float lensFactor = 1.0 - smoothstep(uRevealRadius * 0.45, uRevealRadius, distToPointer);
+  float lensFactor = (1.0 - smoothstep(uRevealRadius * 0.45, uRevealRadius, distToPointer)) * pointerActive;
 
-  // Subtle lens rim halo (ember or cyan accent)
-  float haloWidth = 0.035;
+  // Subtle cool optical clarity rim (zero distracting orange chest ring)
+  float haloWidth = 0.032;
   float lensHalo = smoothstep(uRevealRadius - haloWidth, uRevealRadius, distToPointer)
-                 * (1.0 - smoothstep(uRevealRadius, uRevealRadius + haloWidth, distToPointer));
+                 * (1.0 - smoothstep(uRevealRadius, uRevealRadius + haloWidth, distToPointer))
+                 * pointerActive;
 
   // Depth-derived back-left rim lighting (T2)
   vec2 texel = 1.0 / uResolution;
@@ -70,23 +72,20 @@ void main() {
   float rim = max(0.0, dot(surfaceNormal, lightDir));
   rim = pow(rim, 3.2) * uRimStrength * (1.0 - uDissolve);
 
-  // Editorial halftone shading:
-  // Base dots carry high-key tone, surrounded by ink
+  // Editorial halftone shading: preserve crisp dot raster & clarity
   vec3 dotTint = mix(uDotColor, photo, 0.5);
   vec3 halftoneRaster = mix(uInkColor, dotTint, dotMask);
-
-  // Preserve underlying photo structure so facial features are clearly defined and never washed out
   vec3 baseColor = mix(photo * 0.85, halftoneRaster, 0.55);
 
-  // Blend with full-clarity image inside cursor reveal lens
   vec3 finalColor = mix(baseColor, photo, lensFactor * 0.92);
+  finalColor += uRimColor * rim * 1.1;
+  finalColor += vec3(0.75, 0.88, 1.0) * lensHalo * 0.24;
 
-  // Add rim light accents and cursor halo
-  finalColor += uRimColor * rim * 1.25;
-  finalColor += vec3(1.0, 0.36, 0.12) * lensHalo * 0.7; // ember halo ring
-
-  // Dissolve alpha fade
-  float finalAlpha = tex.a * (1.0 - smoothstep(0.7, 1.0, uDissolve));
+  // Smooth circular aperture lens clip + feathered bottom blazer falloff (matches DOM circular lens)
+  float distFromCenter = length(vUv - 0.5);
+  float circleMask = 1.0 - smoothstep(0.435, 0.492, distFromCenter);
+  float bottomFeather = smoothstep(0.03, 0.16, vUv.y);
+  float finalAlpha = tex.a * circleMask * bottomFeather * (1.0 - smoothstep(0.7, 1.0, uDissolve));
 
   gl_FragColor = vec4(finalColor, finalAlpha);
 }

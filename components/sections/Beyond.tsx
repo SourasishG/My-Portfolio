@@ -6,6 +6,7 @@ import { useGSAP } from "@gsap/react";
 import { Film, Gamepad2, Headphones, Trophy } from "lucide-react";
 import { BEYOND_COPY, BEYOND_INTERESTS, BeyondInterest } from "@/content/copy";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useSectionActiveTrigger } from "@/hooks/useSectionActiveTrigger";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
 import styles from "./Beyond.module.scss";
 
@@ -31,9 +32,11 @@ export function Beyond() {
   const tracePathRef = useRef<SVGPathElement>(null);
 
   const reducedMotion = useReducedMotion();
+  const gsapArmed = useSectionActiveTrigger(sectionRef);
 
   useGSAP(
     () => {
+      if (!gsapArmed) return;
       ensureGsapRegistered();
       const sectionEl = sectionRef.current;
       const tracePath = tracePathRef.current;
@@ -101,7 +104,7 @@ export function Beyond() {
         innerCtx?.revert();
       };
     },
-    { scope: sectionRef, dependencies: [reducedMotion], revertOnUpdate: true }
+    { scope: sectionRef, dependencies: [gsapArmed, reducedMotion], revertOnUpdate: true }
   );
 
   return (
@@ -171,9 +174,8 @@ export function Beyond() {
                   src="/images/profile/portrait-alt.jpg"
                   alt={BEYOND_COPY.portraitAlt}
                   fill
-                  priority
                   sizes="(max-width: 1023px) 92vw, 440px"
-                  quality={95}
+                  quality={90}
                   className={styles.stageImage}
                 />
               </div>

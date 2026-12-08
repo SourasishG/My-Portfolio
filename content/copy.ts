@@ -27,7 +27,7 @@ export const HERO_FACTS = [
 
 export const HERO_COPY = {
   sectionIndex: "01",
-  sectionTag: "[01] // PRESENCE · FULL-STACK DEVELOPER",
+  sectionTag: "// PRESENCE",
   conceptLine: "NOISE TO SIGNAL",
   availabilityLabel: "Available for Full-Stack Roles & Internships",
   roleLabel: "Full-Stack Developer · Kolkata, India",
@@ -35,11 +35,11 @@ export const HERO_COPY = {
   lastName: "GHOSH",
   manifesto: "I design, develop, and build digital experiences.",
   supportingCopy:
-    "B.Tech Computer Science undergraduate at Sister Nivedita University, Kolkata. Transforming curiosity into dependable full-stack architecture—bridging resilient Node.js APIs, relational persistence, and interactive WebGL craft.",
+    "B.Tech Computer Science student at Sister Nivedita University, Kolkata. I build dependable full-stack web apps with React, Node.js APIs, SQL databases, and interactive WebGL.",
   ctaPrimary: "Explore Selected Work",
   ctaResume: "Download Resume",
   ctaContact: "Get in Touch",
-  scrollCue: "Scroll to explore",
+  scrollCue: "Scroll to read the signal",
   facts: HERO_FACTS,
 } as const;
 

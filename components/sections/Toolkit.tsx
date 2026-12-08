@@ -13,6 +13,7 @@ import {
   SkillItem,
 } from "@/content/skills";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useSectionActiveTrigger } from "@/hooks/useSectionActiveTrigger";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
 import { playMechanicalClick, playRotaryTick } from "@/lib/sound";
 import { useSceneStore } from "@/lib/store";
@@ -46,6 +47,7 @@ export function Toolkit() {
   const tracePathRef = useRef<SVGPathElement>(null);
 
   const reducedMotion = useReducedMotion();
+  const gsapArmed = useSectionActiveTrigger(sectionRef);
 
   const [categoryFilter, setCategoryFilter] =
     useState<SkillCategoryFilter>("all");
@@ -74,6 +76,7 @@ export function Toolkit() {
 
   useGSAP(
     () => {
+      if (!gsapArmed) return;
       ensureGsapRegistered();
       const sectionEl = sectionRef.current;
       const tracePath = tracePathRef.current;
@@ -139,7 +142,7 @@ export function Toolkit() {
         innerCtx?.revert();
       };
     },
-    { scope: sectionRef, dependencies: [reducedMotion], revertOnUpdate: true }
+    { scope: sectionRef, dependencies: [gsapArmed, reducedMotion], revertOnUpdate: true }
   );
 
   const handleFilterClick = (filterId: SkillCategoryFilter) => {

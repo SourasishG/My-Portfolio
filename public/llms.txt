@@ -1,0 +1,21 @@
+# Sourasish Ghosh — SIGNAL Portfolio
+
+> Personal engineering portfolio of Sourasish Ghosh, B.Tech Computer Science & Engineering undergraduate (Sister Nivedita University, Kolkata, 2023–2027) focusing on Full-Stack Development, Backend Architecture, SQL/NoSQL systems, and interactive WebGL UI.
+
+## Primary Pages
+
+- [Home Portfolio](/): Overview, interactive architecture sections, technical toolkit, experience timeline, and contact form.
+- [MedBuddy Case Study](/projects/medbuddy): Full-stack Next.js 16 + Supabase PostgreSQL RLS + Serwist PWA + Three.js medicine adherence & FEFO inventory platform (Live demo: https://medbuddy-s7ven.vercel.app/).
+- [Office Aid Case Study](/projects/office-aid): Full-stack workplace automation monorepo (React 19, Vite, Express 5, Prisma, Supabase PostgreSQL, Google Gemini API Herric copilot).
+- [Resume (PDF)](/docs/Sourasish-Ghosh-Resume.pdf): Downloadable PDF resume.
+
+## Verified Profiles & Contact
+
+- Email: sourasishghosh062@gmail.com
+- GitHub: https://github.com/SourasishG
+- LinkedIn: https://www.linkedin.com/in/sourasish-ghosh07/
+
+## Experience & Skill Distinction
+
+- **Experience:** AWS DevOps Intern at Employability.life (XPro Project: AWS DevOps Initiative, Nov 2025 – Jan 2026, Remote, Credential ID: XPro27566969).
+- **Currently Exploring:** Next.js, TypeScript, AI/ML, Generative AI, LLMs, AI agents, Three.js, React Three Fiber, Framer Motion.

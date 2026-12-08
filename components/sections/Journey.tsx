@@ -23,6 +23,7 @@ import {
   JOURNEY_TIMELINE,
 } from "@/content/timeline";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useSectionActiveTrigger } from "@/hooks/useSectionActiveTrigger";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
 import { playMechanicalClick, playRotaryTick } from "@/lib/sound";
 import styles from "./Journey.module.scss";
@@ -45,12 +46,12 @@ export function Journey() {
   const spinePathRef = useRef<SVGPathElement>(null);
 
   const reducedMotion = useReducedMotion();
-  const [expandedCertId, setExpandedCertId] = useState<string | null>(
-    CERTIFICATIONS[0].id
-  );
+  const gsapArmed = useSectionActiveTrigger(sectionRef);
+  const [expandedCertId, setExpandedCertId] = useState<string | null>(null);
 
   useGSAP(
     () => {
+      if (!gsapArmed) return;
       ensureGsapRegistered();
       const sectionEl = sectionRef.current;
       const tracePath = tracePathRef.current;
@@ -135,7 +136,7 @@ export function Journey() {
         innerCtx?.revert();
       };
     },
-    { scope: sectionRef, dependencies: [reducedMotion], revertOnUpdate: true }
+    { scope: sectionRef, dependencies: [gsapArmed, reducedMotion], revertOnUpdate: true }
   );
 
   return (
@@ -480,6 +481,7 @@ export function Journey() {
                                   alt={cert.imageAlt ?? `${cert.title} certificate`}
                                   width={cert.imageWidth}
                                   height={cert.imageHeight}
+                                  loading={gsapArmed ? "eager" : "lazy"}
                                   sizes="(max-width: 767px) 92vw, 380px"
                                   className={styles.certScanImg}
                                 />

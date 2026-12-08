@@ -59,13 +59,13 @@ function resolveTier(
 } {
   const isMobile = width < 768;
   if (isMobile || storeTier === "low") {
-    return { tier: "mobile", isMobile, count: 340 };
+    return { tier: "mobile", isMobile, count: 200 };
   }
   const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4;
   if (width >= 1024 && storeTier === "high" && cores >= 4) {
-    return { tier: "high", isMobile: false, count: 1350 };
+    return { tier: "high", isMobile: false, count: 960 };
   }
-  return { tier: "mid", isMobile: false, count: 820 };
+  return { tier: "mid", isMobile: false, count: 560 };
 }
 
 function createStarSprite(
@@ -249,8 +249,8 @@ export function SolarStarfield() {
     const rebuildField = (vw: number, vh: number, gpuTierSnapshot: GpuTierLevel) => {
       const safeW = Math.max(320, vw);
       const safeH = Math.max(320, vh);
-      const nextDpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const resolved = resolveTier(safeW, gpuTierSnapshot);
+      const nextDpr = Math.min(window.devicePixelRatio || 1, resolved.isMobile ? 1.25 : 1.5);
 
       const sizeChanged = Math.abs(st.width - safeW) > 1 || Math.abs(st.height - safeH) > 1;
       const dprChanged = Math.abs(st.dpr - nextDpr) > 0.01 || !st.sprites;
@@ -616,8 +616,17 @@ export function SolarStarfield() {
 
     window.addEventListener("resize", handleResize, { passive: true });
 
+    let mobileAccumMs = 0;
     const onTick = (_time: number, deltaMs: number) => {
-      if (document.hidden || !isAnimated) return;
+      if (document.hidden || !isAnimated || !useSceneStore.getState().preloaderDone) return;
+      if (st.tier === "mobile") {
+        mobileAccumMs += deltaMs;
+        if (mobileAccumMs < 32) return;
+        const dt = Math.min(mobileAccumMs, 64) * 0.001;
+        mobileAccumMs = 0;
+        drawFrame(dt, false);
+        return;
+      }
       const dt = Math.min(deltaMs, 50) * 0.001;
       drawFrame(dt, false);
     };

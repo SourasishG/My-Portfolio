@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-
+import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import { CanvasPortal } from "@/components/canvas/CanvasPortal";
 import { StarfieldPortal } from "@/components/canvas/StarfieldPortal";
 import { CustomCursor } from "@/components/layout/CustomCursor";
@@ -11,11 +11,26 @@ import { SmoothScrollProvider } from "@/components/layout/SmoothScrollProvider";
 import { SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
 import "@/styles/globals.scss";
 
+const geistSans = Geist({
+  subsets: ["latin"],
+  variable: "--font-geist-sans",
+  display: "swap",
+});
 
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
+  display: "swap",
+});
 
-
-
-
+const instrumentSerif = Instrument_Serif({
+  weight: "400",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-serif",
+  display: "swap",
+  preload: false,
+});
 
 const rawSiteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
@@ -105,25 +120,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className=""
+      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable}`}
       suppressHydrationWarning
     >
       <head>
-        <link
-          rel="preload"
-          as="image"
-          href="/images/profile/portrait-bw-280.webp"
-          type="image/webp"
-          fetchPriority="high"
-          media="(max-width: 640px)"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href="/images/profile/portrait-bw-420.webp"
-          type="image/webp"
-          fetchPriority="high"
-          media="(min-width: 641px)"
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var d=document.documentElement;if(navigator.webdriver||/Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent)||window.matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('signal_preloader_seen')==='1'||location.pathname.indexOf('/lab')===0){d.setAttribute('data-preloader','skip');}}catch(e){}})();`,
+          }}
         />
       </head>
       <body>
@@ -137,16 +141,16 @@ export default function RootLayout({
           Skip to content
         </a>
 
-        <>
+        <SmoothScrollProvider>
           <PersistentFrame />
-          {null}
-          {null}
-          {null}
+          <StarfieldPortal />
+          <CanvasPortal />
+          <Preloader />
           <Navigation />
           {children}
           <Footer />
-          {null}
-        </>
+          <CustomCursor />
+        </SmoothScrollProvider>
       </body>
     </html>
   );

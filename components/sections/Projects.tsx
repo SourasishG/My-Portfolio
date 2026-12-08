@@ -22,6 +22,7 @@ import {
 } from "@/content/projects";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useSectionActiveTrigger } from "@/hooks/useSectionActiveTrigger";
 import { ensureGsapRegistered, gsap, ScrollTrigger } from "@/lib/gsap";
 import { playMechanicalClick, playRotaryTick } from "@/lib/sound";
 import { useSceneStore } from "@/lib/store";
@@ -51,6 +52,7 @@ export function Projects() {
 
   const reducedMotion = useReducedMotion();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const gsapArmed = useSectionActiveTrigger(sectionRef);
   const useStaticFallback = useSceneStore((s) => s.useStaticFallback);
   const projectShaderReady = useSceneStore((s) => s.projectShaderReady);
 
@@ -95,6 +97,7 @@ export function Projects() {
 
   useGSAP(
     () => {
+      if (!gsapArmed) return;
       ensureGsapRegistered();
       const sectionEl = sectionRef.current;
       const tracePath = tracePathRef.current;
@@ -204,7 +207,7 @@ export function Projects() {
     },
     {
       scope: sectionRef,
-      dependencies: [reducedMotion, usePinnedDesktop],
+      dependencies: [gsapArmed, reducedMotion, usePinnedDesktop],
       revertOnUpdate: true,
     }
   );
@@ -362,7 +365,6 @@ export function Projects() {
                       alt={activeDesktopScreen.alt}
                       fill
                       sizes="(max-width: 1023px) 94vw, 760px"
-                      priority={activeDesktopScreen.id === "medbuddy-landing"}
                       className={styles.stageImage}
                       style={{ opacity: s3ShaderVisible ? 0 : 1 }}
                     />

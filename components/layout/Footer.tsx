@@ -8,6 +8,7 @@ import { ArrowUp, ArrowUpRight, FileText, Mail } from "lucide-react";
 import { FOOTER_COPY } from "@/content/copy";
 import { NAV_ITEMS, SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useSectionActiveTrigger } from "@/hooks/useSectionActiveTrigger";
 import { ensureGsapRegistered, gsap } from "@/lib/gsap";
 import styles from "./Footer.module.scss";
 
@@ -21,10 +22,11 @@ export function Footer() {
   const isLabRoute = pathname?.startsWith("/lab") ?? false;
   const footerRef = useRef<HTMLElement>(null);
   const reducedMotion = useReducedMotion();
+  const gsapArmed = useSectionActiveTrigger(footerRef);
 
   useGSAP(
     () => {
-      if (isLabRoute) return;
+      if (isLabRoute || !gsapArmed) return;
       ensureGsapRegistered();
       const footerEl = footerRef.current;
       if (!footerEl) return;
@@ -92,7 +94,7 @@ export function Footer() {
         );
       }
     },
-    { scope: footerRef, dependencies: [isLabRoute, reducedMotion], revertOnUpdate: true }
+    { scope: footerRef, dependencies: [isLabRoute, gsapArmed, reducedMotion], revertOnUpdate: true }
   );
 
   if (isLabRoute) {
