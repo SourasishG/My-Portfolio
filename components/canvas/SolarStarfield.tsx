@@ -59,13 +59,13 @@ function resolveTier(
 } {
   const isMobile = width < 768;
   if (isMobile || storeTier === "low") {
-    return { tier: "mobile", isMobile, count: 220 };
+    return { tier: "mobile", isMobile, count: 320 };
   }
   const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4;
   if (width >= 1024 && storeTier === "high" && cores >= 4) {
-    return { tier: "high", isMobile: false, count: 850 };
+    return { tier: "high", isMobile: false, count: 1300 };
   }
-  return { tier: "mid", isMobile: false, count: 500 };
+  return { tier: "mid", isMobile: false, count: 780 };
 }
 
 function createStarSprite(
@@ -139,12 +139,12 @@ function createCornerAuraSprite(): HTMLCanvasElement {
 
 function buildSprites(dpr: number): StarSprites {
   return {
-    coolWhite: createStarSprite(14, dpr, "rgba(243, 245, 249, 0.72)", "rgba(220, 233, 255, 0.28)", false),
-    softWhite: createStarSprite(14, dpr, "rgba(244, 242, 238, 0.72)", "rgba(244, 242, 238, 0.25)", false),
-    warmBright: createStarSprite(16, dpr, "rgba(255, 238, 224, 0.74)", "rgba(255, 138, 87, 0.34)", false),
-    warmEmber: createStarSprite(16, dpr, "rgba(255, 206, 180, 0.70)", "rgba(255, 91, 31, 0.30)", false),
-    sunCool: createStarSprite(40, dpr, "rgba(248, 250, 255, 0.82)", "rgba(220, 233, 255, 0.32)", true),
-    sunWarm: createStarSprite(40, dpr, "rgba(255, 240, 228, 0.82)", "rgba(255, 138, 87, 0.36)", true),
+    coolWhite: createStarSprite(14, dpr, "rgba(243, 245, 249, 0.72)", "rgba(220, 233, 255, 0.30)", false),
+    softWhite: createStarSprite(14, dpr, "rgba(244, 242, 238, 0.72)", "rgba(244, 242, 238, 0.27)", false),
+    warmBright: createStarSprite(16, dpr, "rgba(255, 238, 224, 0.74)", "rgba(255, 138, 87, 0.36)", false),
+    warmEmber: createStarSprite(16, dpr, "rgba(255, 206, 180, 0.70)", "rgba(255, 91, 31, 0.32)", false),
+    sunCool: createStarSprite(40, dpr, "rgba(248, 250, 255, 0.86)", "rgba(220, 233, 255, 0.34)", true),
+    sunWarm: createStarSprite(40, dpr, "rgba(255, 240, 228, 0.86)", "rgba(255, 138, 87, 0.38)", true),
     cornerAura: createCornerAuraSprite(),
   };
 }
@@ -289,11 +289,11 @@ export function SolarStarfield() {
 
         const wrapW = safeW + PAD * 2;
         const wrapH = safeH + PAD * 2;
-        const sunTarget = resolved.tier === "high" ? 5 : resolved.tier === "mid" ? 4 : 3;
+        const sunTarget = resolved.tier === "high" ? 6 : resolved.tier === "mid" ? 5 : 4;
 
         for (let i = 0; i < count; i++) {
           const rLayer = seeded01(i, 1);
-          const l = rLayer < 0.58 ? 0 : rLayer < 0.88 ? 1 : 2;
+          const l = rLayer < 0.60 ? 0 : rLayer < 0.89 ? 1 : 2;
           st.layer[i] = l;
           st.x[i] = seeded01(i, 2) * wrapW - PAD;
           st.y[i] = seeded01(i, 3) * wrapH - PAD;
@@ -301,16 +301,16 @@ export function SolarStarfield() {
           st.twinkleSpeed[i] = 0.45 + seeded01(i, 5) * 1.15;
           st.wobbleSpeed[i] = 0.25 + seeded01(i, 6) * 0.45;
 
-          const sizeBoost = resolved.isMobile ? 1.2 : 1.0;
+          const sizeBoost = resolved.isMobile ? 1.18 : 1.0;
           if (l === 0) {
-            st.radius[i] = (0.52 + seeded01(i, 7) * 0.42) * sizeBoost;
-            st.baseAlpha[i] = 0.2 + seeded01(i, 8) * 0.2;
+            st.radius[i] = (0.55 + seeded01(i, 7) * 0.42) * sizeBoost;
+            st.baseAlpha[i] = 0.28 + seeded01(i, 8) * 0.22;
           } else if (l === 1) {
-            st.radius[i] = (0.8 + seeded01(i, 7) * 0.5) * sizeBoost;
-            st.baseAlpha[i] = 0.34 + seeded01(i, 8) * 0.22;
+            st.radius[i] = (0.82 + seeded01(i, 7) * 0.48) * sizeBoost;
+            st.baseAlpha[i] = 0.38 + seeded01(i, 8) * 0.22;
           } else {
-            st.radius[i] = (1.1 + seeded01(i, 7) * 0.62) * sizeBoost;
-            st.baseAlpha[i] = 0.46 + seeded01(i, 8) * 0.22;
+            st.radius[i] = (1.1 + seeded01(i, 7) * 0.56) * sizeBoost;
+            st.baseAlpha[i] = 0.48 + seeded01(i, 8) * 0.20;
           }
 
           // ~89% cool/soft white, ~11% warm solar tint (#FF8A57 / #FF5B1F)
@@ -330,10 +330,11 @@ export function SolarStarfield() {
         // Place bright suns intentionally along outer sky framing margins (avoiding central text overlap)
         const sunSlots: Array<[number, number, number]> = [
           [0.08, 0.14, 1], // upper-left warm sun
-          [0.91, 0.22, 0], // upper-right cool sun
-          [0.11, 0.78, 0], // lower-left cool sun
-          [0.88, 0.84, 1], // lower-right warm sun
+          [0.91, 0.20, 0], // upper-right cool sun
+          [0.10, 0.78, 0], // lower-left cool sun
+          [0.89, 0.84, 1], // lower-right warm sun
           [0.05, 0.46, 0], // left-mid perimeter cool sun
+          [0.94, 0.54, 1], // right-mid perimeter warm sun
         ];
         const sunStart = Math.max(0, count - sunTarget);
         for (let s = 0; s < sunTarget; s++) {
@@ -446,15 +447,15 @@ export function SolarStarfield() {
           subsetCount++;
         }
 
-        // Preserve WCAG AA contrast (>= 4.5:1 even for $muted #8A90A0) across typography zones (20%..80%)
-        const dxCenter = (screenX / w - 0.5) / 0.44;
+        // Preserve WCAG AA contrast (>= 4.5:1 even for $muted #8A90A0) while keeping dense crisp pinpoint stars visible
+        const dxCenter = (screenX / w - 0.5) / 0.45;
         const dyCenter = (screenY / h - 0.5) / 0.46;
         const radialNorm = Math.sqrt(dxCenter * dxCenter + dyCenter * dyCenter);
-        const contrastSafety = Math.min(1, 0.24 + Math.max(0, radialNorm - 0.55) * 0.82);
+        const contrastSafety = Math.min(1, 0.36 + Math.max(0, radialNorm - 0.58) * 0.74);
 
         const twinkle = staticOnly
-          ? 0.84
-          : 0.64 + 0.36 * Math.sin(simT * st.twinkleSpeed[i] + st.phase[i]);
+          ? 0.86
+          : 0.66 + 0.34 * Math.sin(simT * st.twinkleSpeed[i] + st.phase[i]);
         const alpha = st.baseAlpha[i] * twinkle * contrastSafety;
 
         const r = st.radius[i];
@@ -464,7 +465,7 @@ export function SolarStarfield() {
         if (sun) {
           const sunSprite = tintIdx >= 2 ? sprites.sunWarm : sprites.sunCool;
           const drawSize = r * 14.0;
-          ctx.globalAlpha = Math.min(0.62, alpha * 1.15);
+          ctx.globalAlpha = Math.min(0.68, alpha * 1.2);
           ctx.drawImage(
             sunSprite,
             screenX - drawSize * 0.5,
@@ -482,7 +483,9 @@ export function SolarStarfield() {
                   ? sprites.warmBright
                   : sprites.warmEmber;
           const drawSize = r * 5.0;
-          ctx.globalAlpha = Math.min(0.46, alpha);
+          // Inside central typography ellipse keep peak star opacity <= 0.23 so composite Lum <= 0.020 (Muted contrast >= 4.55:1)
+          const zoneCap = radialNorm < 0.96 ? 0.22 : 0.52;
+          ctx.globalAlpha = Math.min(zoneCap, alpha);
           ctx.drawImage(
             sprite,
             screenX - drawSize * 0.5,
