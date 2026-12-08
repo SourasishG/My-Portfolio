@@ -47,9 +47,7 @@ export function Journey() {
 
   const reducedMotion = useReducedMotion();
   const gsapArmed = useSectionActiveTrigger(sectionRef);
-  const [expandedCertId, setExpandedCertId] = useState<string | null>(
-    CERTIFICATIONS[0].id
-  );
+  const [expandedCertId, setExpandedCertId] = useState<string | null>(null);
 
   useGSAP(
     () => {
