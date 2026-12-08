@@ -151,7 +151,7 @@ export default function RootLayout({
           Skip to content
         </a>
 
-        <SmoothScrollProvider>
+        <>
           <PersistentFrame />
           {null}
           {null}
@@ -160,7 +160,7 @@ export default function RootLayout({
           {children}
           <Footer />
           {null}
-        </SmoothScrollProvider>
+        </>
       </body>
     </html>
   );
