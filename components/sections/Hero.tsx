@@ -36,7 +36,6 @@ export function Hero() {
   const sectionRef = useRef<HTMLElement>(null);
   const nameRef = useRef<HTMLHeadingElement>(null);
   const rotaryStageRef = useRef<HTMLDivElement>(null);
-  const dialNeedleRef = useRef<SVGGElement>(null);
   const lastSectorRef = useRef<number>(-1);
 
   const reducedMotion = useReducedMotion();
@@ -139,14 +138,10 @@ export function Hero() {
     { scope: sectionRef, dependencies: [reducedMotion, motionEnabled, preloaderDone], revertOnUpdate: true }
   );
 
-  // High-frequency pointer tracking on the central rotary stage (0 React setState)
+  // High-frequency pointer tracking on the central rotary stage (rotary audio feedback only; north alignment stays vertical)
   useEffect(() => {
     const stageEl = rotaryStageRef.current;
     if (!stageEl || reducedMotion) return;
-
-    let rafId: number | null = null;
-    let targetAngle = 0;
-    let currentAngle = 0;
 
     const handlePointerMove = (e: PointerEvent) => {
       const rect = stageEl.getBoundingClientRect();
@@ -154,45 +149,22 @@ export function Hero() {
       const centerY = rect.top + rect.height * 0.5;
       const dx = e.clientX - centerX;
       const dy = e.clientY - centerY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > rect.width * 0.85) return;
 
-      // Calculate polar angle in degrees (0° at top, clockwise)
       let angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
       if (angle < 0) angle += 360;
-      targetAngle = angle;
 
       const sectorIdx = Math.floor(angle / 60);
       if (sectorIdx !== lastSectorRef.current) {
         lastSectorRef.current = sectorIdx;
         playRotaryTick();
       }
-
-      if (!rafId) {
-        rafId = requestAnimationFrame(updateNeedle);
-      }
-    };
-
-    const updateNeedle = () => {
-      // Smooth interpolation of dial needle
-      let diff = targetAngle - currentAngle;
-      if (diff > 180) diff -= 360;
-      if (diff < -180) diff += 360;
-      currentAngle += diff * 0.12;
-
-      if (dialNeedleRef.current) {
-        dialNeedleRef.current.style.transform = `rotate(${currentAngle}deg)`;
-      }
-
-      if (Math.abs(diff) > 0.1) {
-        rafId = requestAnimationFrame(updateNeedle);
-      } else {
-        rafId = null;
-      }
     };
 
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
     return () => {
       window.removeEventListener("pointermove", handlePointerMove);
-      if (rafId) cancelAnimationFrame(rafId);
     };
   }, [reducedMotion]);
 
@@ -268,40 +240,34 @@ export function Hero() {
             <span>REACT 19</span>
           </span>
 
-          {/* Calibrated 360° Rotary Tuner SVG Overlay */}
+          {/* Two Thin Concentric Compass Rings Overlay (outer ring + cardinal ticks + north ember marker) */}
           <svg
             className={styles.rotaryDialSvg}
             viewBox="0 0 600 600"
             fill="none"
             aria-hidden="true"
           >
-            {/* Concentric Radar Rings */}
-            <circle cx="300" cy="300" r="290" stroke="rgba(255, 255, 255, 0.06)" strokeWidth="1" />
-            <circle cx="300" cy="300" r="276" stroke="rgba(255, 255, 255, 0.14)" strokeWidth="1" strokeDasharray="3 9" />
-            <circle cx="300" cy="300" r="258" stroke="rgba(77, 168, 255, 0.24)" strokeWidth="1" />
-            <circle cx="300" cy="300" r="196" stroke="rgba(255, 255, 255, 0.1)" strokeWidth="1" strokeDasharray="2 6" />
+            {/* Outer faint concentric compass ring (~1.6x portrait diameter on desktop) */}
+            <circle cx="300" cy="300" r="290" stroke="rgba(255, 255, 255, 0.09)" strokeWidth="1" />
 
-            {/* Cardinal Axes */}
-            <line x1="300" y1="10" x2="300" y2="30" stroke="rgba(184, 188, 200, 0.55)" strokeWidth="1.5" />
-            <line x1="300" y1="570" x2="300" y2="590" stroke="rgba(255, 255, 255, 0.3)" strokeWidth="1" />
-            <line x1="10" y1="300" x2="30" y2="300" stroke="rgba(255, 255, 255, 0.3)" strokeWidth="1" />
-            <line x1="570" y1="300" x2="590" y2="300" stroke="rgba(255, 255, 255, 0.3)" strokeWidth="1" />
+            {/* North ember tick & marker */}
+            <line x1="300" y1="0" x2="300" y2="20" stroke="#FF5B1F" strokeWidth="1.75" />
+            <circle
+              cx="300"
+              cy="10"
+              r="3.2"
+              fill="#FF5B1F"
+              filter="drop-shadow(0 0 6px rgba(255, 91, 31, 0.75))"
+            />
 
-            {/* Sector Radial Lines */}
-            <line x1="300" y1="300" x2="528" y2="168" stroke="rgba(255, 255, 255, 0.07)" strokeWidth="1" strokeDasharray="4 8" />
-            <line x1="300" y1="300" x2="528" y2="432" stroke="rgba(255, 255, 255, 0.07)" strokeWidth="1" strokeDasharray="4 8" />
-            <line x1="300" y1="300" x2="72" y2="432" stroke="rgba(255, 255, 255, 0.07)" strokeWidth="1" strokeDasharray="4 8" />
-            <line x1="300" y1="300" x2="72" y2="168" stroke="rgba(255, 255, 255, 0.07)" strokeWidth="1" strokeDasharray="4 8" />
-
-            {/* Interactive Rotating Pointer Needle (only tether dot keeps ember accent) */}
-            <g
-              ref={dialNeedleRef}
-              style={{ transformOrigin: "300px 300px", transition: "none" }}
-            >
-              <line x1="300" y1="300" x2="300" y2="42" stroke="rgba(184, 188, 200, 0.52)" strokeWidth="1.25" strokeDasharray="3 4" />
-              <circle cx="300" cy="42" r="5" fill="#FF5B1F" filter="drop-shadow(0 0 6px rgba(255, 91, 31, 0.7))" />
-            </g>
+            {/* Short horizontal center-height left/right ticks + faint south tick */}
+            <line x1="2" y1="300" x2="22" y2="300" stroke="rgba(255, 255, 255, 0.34)" strokeWidth="1" />
+            <line x1="578" y1="300" x2="598" y2="300" stroke="rgba(255, 255, 255, 0.34)" strokeWidth="1" />
+            <line x1="300" y1="578" x2="300" y2="598" stroke="rgba(255, 255, 255, 0.24)" strokeWidth="1" />
           </svg>
+
+          {/* Ember dashed vertical line from north marker down to top of the head */}
+          <span className={styles.northGuide} aria-hidden="true" />
 
           {/* Central 3D Halftone Portrait Stage Frame */}
           <div className={styles.portraitCenterCard}>

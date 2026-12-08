@@ -19,73 +19,86 @@ varying vec3 vViewPosition;
 varying float vDepth;
 
 void main() {
-  // Sample B&W texture with alpha channel
-  vec4 tex = texture2D(uTexture, vUv);
-
-  // Alpha cutoff for cutout silhouette
-  if (tex.a < 0.05) {
+  // Match circular aperture lens centered in 1:1 UV space
+  float distFromCenter = length(vUv - 0.5);
+  float circleMask = 1.0 - smoothstep(0.478, 0.496, distFromCenter);
+  if (circleMask <= 0.001) {
     discard;
   }
 
-  // Enhanced contrast photograph so features (eyes, glasses, smile, hair) are crisp
-  vec3 photo = pow(tex.rgb, vec3(1.12)) * 1.08;
+  // Slight downward & scale centering matching DOM PortraitFallback (shoulders cropped cleanly, crown unclipped)
+  vec2 sampleUv = (vUv - vec2(0.5, 0.47)) / 1.02 + vec2(0.5, 0.5);
+  float inBounds =
+    step(0.0, sampleUv.x) *
+    step(sampleUv.x, 1.0) *
+    step(0.0, sampleUv.y) *
+    step(sampleUv.y, 1.0);
+  vec2 clampedUv = clamp(sampleUv, 0.0, 1.0);
+
+  // Sample crisp B&W portrait with alpha channel
+  vec4 tex = texture2D(uTexture, clampedUv);
+  float silhouetteAlpha = tex.a * inBounds;
+
+  // Calm dark interior with faint regular background dot grid ONLY behind the person
+  vec3 bgBase = mix(
+    vec3(0.068, 0.082, 0.114),
+    vec3(0.024, 0.028, 0.038),
+    smoothstep(0.08, 0.49, distFromCenter)
+  );
+  vec2 bgGrid = fract(vUv * 40.0) - 0.5;
+  float bgDot = 1.0 - smoothstep(0.085, 0.135, length(bgGrid));
+  float bgGridFade = 1.0 - smoothstep(0.28, 0.475, distFromCenter);
+  vec3 bgWithDots = bgBase + vec3(0.92, 0.91, 0.89) * bgDot * 0.13 * bgGridFade;
+
+  // Sharp, clean portrait photograph on the foreground (avoid murky/pixelated halftone on the face)
+  vec3 photo = pow(max(tex.rgb, vec3(0.0001)), vec3(1.04)) * 1.06;
   float luminance = dot(photo, vec3(0.299, 0.587, 0.114));
 
-  // Halftone dot-screen grid calculation (1:1 square UV space)
+  // Subtle fine micro-raster accent (extremely light, preserves crisp eyes/glasses/expression)
   vec2 gridCoord = vUv * uDotScale;
-  vec2 cellIndex = floor(gridCoord);
   vec2 cellFraction = fract(gridCoord) - 0.5;
   float distToCenter = length(cellFraction);
-
-  // Radius of halftone dot modulated by luminance
   float targetRadius = mix(uDotMinRadius, uDotMaxRadius, luminance);
-
-  // Dissolve shrink / fade
   if (uDissolve > 0.0) {
     targetRadius *= max(0.0, 1.0 - uDissolve * 1.3);
   }
-
-  // Tight anti-aliased dot mask (never blur the dots)
   float fw = clamp(fwidth(distToCenter), 0.008, 0.038);
   float dotMask = 1.0 - smoothstep(targetRadius - fw, targetRadius + fw, distToCenter);
+  vec3 dotTint = mix(uDotColor, photo, 0.65);
+  vec3 microRaster = mix(uInkColor, dotTint, dotMask);
+  vec3 sharpPerson = mix(photo, microRaster, 0.06);
 
-  // Interactive cursor reveal lens (subtle on idle center, crisp on pointer move)
+  // Interactive cursor clarity boost on hover (preserves pointer responsiveness)
   float pointerActive = smoothstep(0.015, 0.08, length(uPointer - 0.5));
   float distToPointer = length(vUv - uPointer);
   float lensFactor = (1.0 - smoothstep(uRevealRadius * 0.45, uRevealRadius, distToPointer)) * pointerActive;
+  float haloWidth = 0.03;
+  float lensHalo =
+    smoothstep(uRevealRadius - haloWidth, uRevealRadius, distToPointer) *
+    (1.0 - smoothstep(uRevealRadius, uRevealRadius + haloWidth, distToPointer)) *
+    pointerActive;
 
-  // Subtle cool optical clarity rim (zero distracting orange chest ring)
-  float haloWidth = 0.032;
-  float lensHalo = smoothstep(uRevealRadius - haloWidth, uRevealRadius, distToPointer)
-                 * (1.0 - smoothstep(uRevealRadius, uRevealRadius + haloWidth, distToPointer))
-                 * pointerActive;
+  // Subtle depth-derived silhouette rim lighting (T2)
+  vec2 texel = 1.0 / max(uResolution, vec2(1.0));
+  float dLeft = texture2D(uDepthMap, clampedUv - vec2(texel.x * 2.0, 0.0)).r;
+  float dRight = texture2D(uDepthMap, clampedUv + vec2(texel.x * 2.0, 0.0)).r;
+  float dDown = texture2D(uDepthMap, clampedUv - vec2(0.0, texel.y * 2.0)).r;
+  float dUp = texture2D(uDepthMap, clampedUv + vec2(0.0, texel.y * 2.0)).r;
+  vec3 surfaceNormal = normalize(vec3(dLeft - dRight, dDown - dUp, 0.34));
+  vec3 lightDir = normalize(vec3(-0.7, 0.6, 0.5));
+  float rim = pow(max(0.0, dot(surfaceNormal, lightDir)), 3.4) * uRimStrength * 0.5 * (1.0 - uDissolve);
 
-  // Depth-derived back-left rim lighting (T2)
-  vec2 texel = 1.0 / uResolution;
-  float dLeft = texture2D(uDepthMap, vUv - vec2(texel.x * 2.0, 0.0)).r;
-  float dRight = texture2D(uDepthMap, vUv + vec2(texel.x * 2.0, 0.0)).r;
-  float dDown = texture2D(uDepthMap, vUv - vec2(0.0, texel.y * 2.0)).r;
-  float dUp = texture2D(uDepthMap, vUv + vec2(0.0, texel.y * 2.0)).r;
+  vec3 personColor = mix(sharpPerson, photo * 1.04, lensFactor * 0.85);
+  personColor += uRimColor * rim;
+  personColor += vec3(0.75, 0.88, 1.0) * lensHalo * 0.16;
 
-  vec3 surfaceNormal = normalize(vec3(dLeft - dRight, dDown - dUp, 0.28));
-  vec3 lightDir = normalize(vec3(-0.7, 0.6, 0.5)); // rim light from top-left
-  float rim = max(0.0, dot(surfaceNormal, lightDir));
-  rim = pow(rim, 3.2) * uRimStrength * (1.0 - uDissolve);
+  // Composite sharp portrait over the fine background dot grid
+  vec3 finalColor = mix(bgWithDots, personColor, silhouetteAlpha);
 
-  // Editorial halftone shading: preserve crisp dot raster & clarity
-  vec3 dotTint = mix(uDotColor, photo, 0.5);
-  vec3 halftoneRaster = mix(uInkColor, dotTint, dotMask);
-  vec3 baseColor = mix(photo * 0.85, halftoneRaster, 0.55);
+  // Soft perimeter glow inside circle edge
+  float edgeGlow = smoothstep(0.415, 0.488, distFromCenter) * circleMask;
+  finalColor += vec3(0.28, 0.42, 0.64) * edgeGlow * 0.16;
 
-  vec3 finalColor = mix(baseColor, photo, lensFactor * 0.92);
-  finalColor += uRimColor * rim * 1.1;
-  finalColor += vec3(0.75, 0.88, 1.0) * lensHalo * 0.24;
-
-  // Smooth circular aperture lens clip + feathered bottom blazer falloff (matches DOM circular lens)
-  float distFromCenter = length(vUv - 0.5);
-  float circleMask = 1.0 - smoothstep(0.435, 0.492, distFromCenter);
-  float bottomFeather = smoothstep(0.03, 0.16, vUv.y);
-  float finalAlpha = tex.a * circleMask * bottomFeather * (1.0 - smoothstep(0.7, 1.0, uDissolve));
-
+  float finalAlpha = circleMask * (1.0 - smoothstep(0.7, 1.0, uDissolve));
   gl_FragColor = vec4(finalColor, finalAlpha);
 }
