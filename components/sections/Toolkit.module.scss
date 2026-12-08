@@ -10,19 +10,6 @@
   scroll-margin-top: 80px;
 }
 
-.constellationFallbackBg {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.42;
-  background-image:
-    radial-gradient(rgba($cyan, 0.28) 1px, transparent 1px),
-    radial-gradient(rgba($violet, 0.22) 1px, transparent 1px);
-  background-size: 48px 48px, 72px 72px;
-  background-position: 0 0, 24px 24px;
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, #000 35%, transparent 100%);
-}
-
 .container {
   @include container;
   position: relative;

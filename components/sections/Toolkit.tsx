@@ -46,7 +46,6 @@ export function Toolkit() {
   const tracePathRef = useRef<SVGPathElement>(null);
 
   const reducedMotion = useReducedMotion();
-  const useStaticFallback = useSceneStore((s) => s.useStaticFallback);
 
   const [categoryFilter, setCategoryFilter] =
     useState<SkillCategoryFilter>("all");
@@ -162,10 +161,6 @@ export function Toolkit() {
       className={styles.toolkitSection}
       aria-labelledby="toolkit-heading"
     >
-      {useStaticFallback && (
-        <div className={styles.constellationFallbackBg} aria-hidden="true" />
-      )}
-
       <div className={styles.container}>
         {/* Header Band */}
         <header className={styles.headerBand}>

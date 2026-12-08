@@ -37,10 +37,6 @@ const DynamicProjectReveal = dynamic(
   () => import("@/components/canvas/ProjectReveal").then((m) => m.ProjectReveal),
   { ssr: false }
 );
-const DynamicToolkitConstellation = dynamic(
-  () => import("@/components/canvas/ToolkitConstellation").then((m) => m.ToolkitConstellation),
-  { ssr: false }
-);
 const DynamicChromeArches = dynamic(
   () => import("@/components/canvas/ChromeArches").then((m) => m.ChromeArches),
   { ssr: false }
@@ -206,10 +202,6 @@ export function SceneRoot() {
   const mountProjectReveal =
     isHomeRoute && isDesktop && (activeSection === "projects" || activeSection === "about" || activeSection === "toolkit");
 
-  const showToolkitConstellation = isHomeRoute && activeSection === "toolkit";
-  const mountToolkitConstellation =
-    isHomeRoute && (activeSection === "toolkit" || activeSection === "projects" || activeSection === "journey");
-
   const showChromeArches = isHomeRoute && activeSection === "aspirations";
   const mountChromeArches =
     isHomeRoute && (activeSection === "aspirations" || activeSection === "beyond" || activeSection === "contact");
@@ -218,149 +210,149 @@ export function SceneRoot() {
   const mountContactBlob =
     isHomeRoute && (activeSection === "contact" || activeSection === "aspirations");
 
-  const canvasBackdrop = isHomeRoute && activeSection === "hero" ? "#000000" : "#07080B";
-
   return (
-    <div
-      aria-hidden="true"
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 0,
-        pointerEvents: "none",
-        backgroundColor: canvasBackdrop,
-        transition: "background-color 0.45s ease",
-      }}
-    >
-      {/* Lorenzo Lottici-Inspired Cinematic Cosmic Horizon & Moon Backdrop */}
+    <>
+      {/* Hero Moon Horizon Backdrop (z-index 0, beneath #solar-starfield at z-index 1) */}
       {isHomeRoute && (
         <div
-          ref={cosmicBackdropRef}
-          className={styles.heroCosmicBackdrop}
           aria-hidden="true"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 0,
+            pointerEvents: "none",
+            backgroundColor: "transparent",
+          }}
         >
-          <Image
-            src="/images/hero/hero-cosmic-bg.jpg"
-            alt=""
-            fill
-            priority
-            quality={75}
-            sizes="100vw"
-            className={styles.heroCosmicImg}
-          />
-          <div className={styles.heroCosmicVignette} />
-          <div className={styles.heroCosmicBottomFade} />
+          <div
+            ref={cosmicBackdropRef}
+            className={styles.heroCosmicBackdrop}
+            aria-hidden="true"
+          >
+            <Image
+              src="/images/hero/hero-cosmic-bg.jpg"
+              alt=""
+              fill
+              priority
+              quality={75}
+              sizes="100vw"
+              className={styles.heroCosmicImg}
+            />
+            <div className={styles.heroCosmicVignette} />
+            <div className={styles.heroCosmicBottomFade} />
+          </div>
         </div>
       )}
 
       {shouldRenderCanvas && (
-        <CanvasErrorBoundary
-          fallback={null}
-          onError={() => {
-            setWebglFailed(true);
+        <div
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 2,
+            pointerEvents: "none",
+            backgroundColor: "transparent",
           }}
         >
-          <Canvas
-            camera={{ position: [0, 0, isDesktop ? 5.05 : 6.75], fov: 42 }}
-            dpr={isDesktop ? [1, 2] : [1, 1.5]}
-            frameloop={tabHidden ? "never" : "always"}
-            gl={{
-              antialias: true,
-              alpha: true,
-              powerPreference: "high-performance",
-            }}
-            onCreated={({ gl }) => {
-              useSceneStore.getState().setCanvasReady(true);
-              cleanupContextListenersRef.current?.();
-              const el = gl.domElement;
-              const onLost = (event: Event) => {
-                event.preventDefault();
-                setWebglFailed(true);
-                useSceneStore.getState().setCanvasReady(false);
-              };
-              const onRestored = () => {
-                setWebglFailed(false);
-                useSceneStore.getState().setCanvasReady(true);
-              };
-              el.addEventListener("webglcontextlost", onLost);
-              el.addEventListener("webglcontextrestored", onRestored);
-              cleanupContextListenersRef.current = () => {
-                el.removeEventListener("webglcontextlost", onLost);
-                el.removeEventListener("webglcontextrestored", onRestored);
-              };
+          <CanvasErrorBoundary
+            fallback={null}
+            onError={() => {
+              setWebglFailed(true);
             }}
           >
-            <ResponsiveSceneCamera isDesktop={isDesktop} />
+            <Canvas
+              camera={{ position: [0, 0, isDesktop ? 5.05 : 6.75], fov: 42 }}
+              dpr={isDesktop ? [1, 2] : [1, 1.5]}
+              frameloop={tabHidden ? "never" : "always"}
+              gl={{
+                antialias: true,
+                alpha: true,
+                powerPreference: "high-performance",
+              }}
+              onCreated={({ gl }) => {
+                useSceneStore.getState().setCanvasReady(true);
+                cleanupContextListenersRef.current?.();
+                const el = gl.domElement;
+                const onLost = (event: Event) => {
+                  event.preventDefault();
+                  setWebglFailed(true);
+                  useSceneStore.getState().setCanvasReady(false);
+                };
+                const onRestored = () => {
+                  setWebglFailed(false);
+                  useSceneStore.getState().setCanvasReady(true);
+                };
+                el.addEventListener("webglcontextlost", onLost);
+                el.addEventListener("webglcontextrestored", onRestored);
+                cleanupContextListenersRef.current = () => {
+                  el.removeEventListener("webglcontextlost", onLost);
+                  el.removeEventListener("webglcontextrestored", onRestored);
+                };
+              }}
+            >
+              <ResponsiveSceneCamera isDesktop={isDesktop} />
 
-            {/* T1/T2 — Hero Halftone Portrait synced to #hero-portrait-stage */}
-            {mountHeroPortrait && (
-              <DynamicPortraitHalftone
-                viewportSelector="#hero-portrait-stage"
-                visible={showHeroPortrait}
+              {/* T1/T2 — Hero Halftone Portrait synced to #hero-portrait-stage */}
+              {mountHeroPortrait && (
+                <DynamicPortraitHalftone
+                  viewportSelector="#hero-portrait-stage"
+                  visible={showHeroPortrait}
+                />
+              )}
+
+              {/* S2 — Procedural Topographic Contour Sphere synced to Section 02 aperture */}
+              {mountAboutSphere && (
+                <DynamicContourSphere
+                  tier={gpuProfile.tier}
+                  isMobile={!isDesktop}
+                  reducedMotion={reducedMotion}
+                  visible={showAboutSphere}
+                  viewportSelector="#about-s2-aperture"
+                />
+              )}
+
+              {/* S3 — Halftone -> True-Color Optical Reveal synced to Section 03 stage (desktop) */}
+              {mountProjectReveal && (
+                <DynamicProjectReveal
+                  visible={showProjectReveal}
+                  reducedMotion={reducedMotion}
+                  viewportSelector="#projects-s3-stage"
+                />
+              )}
+
+              {/* S5 — Chrome Fluid Arches synced to Section 07 Aspirations aperture */}
+              {mountChromeArches && (
+                <DynamicChromeArches
+                  tier={gpuProfile.tier}
+                  isMobile={!isDesktop}
+                  reducedMotion={reducedMotion}
+                  visible={showChromeArches}
+                  viewportSelector="#aspirations-s5-stage"
+                />
+              )}
+
+              {/* S1 — Interactive Particle Blob synced to Section 08 Contact stage */}
+              {mountContactBlob && (
+                <DynamicHeroBlob
+                  tier={gpuProfile.tier}
+                  isMobile={!isDesktop}
+                  reducedMotion={reducedMotion}
+                  visible={showContactBlob}
+                  viewportSelector="#contact-s4-stage"
+                />
+              )}
+
+              {/* S8 — Subtle Global Grain & Vignette */}
+              <GrainOverlay
+                enabled={gpuProfile.tier === "high" || isDesktop}
+                grainOpacity={0.036}
+                vignetteStrength={0.1}
               />
-            )}
-
-            {/* S2 — Procedural Topographic Contour Sphere synced to Section 02 aperture */}
-            {mountAboutSphere && (
-              <DynamicContourSphere
-                tier={gpuProfile.tier}
-                isMobile={!isDesktop}
-                reducedMotion={reducedMotion}
-                visible={showAboutSphere}
-                viewportSelector="#about-s2-aperture"
-              />
-            )}
-
-            {/* S3 — Halftone -> True-Color Optical Reveal synced to Section 03 stage (desktop) */}
-            {mountProjectReveal && (
-              <DynamicProjectReveal
-                visible={showProjectReveal}
-                reducedMotion={reducedMotion}
-                viewportSelector="#projects-s3-stage"
-              />
-            )}
-
-            {/* Section 04 Restrained Point Constellation */}
-            {mountToolkitConstellation && (
-              <DynamicToolkitConstellation
-                tier={gpuProfile.tier}
-                isMobile={!isDesktop}
-                reducedMotion={reducedMotion}
-                visible={showToolkitConstellation}
-              />
-            )}
-
-            {/* S5 — Chrome Fluid Arches synced to Section 07 Aspirations aperture */}
-            {mountChromeArches && (
-              <DynamicChromeArches
-                tier={gpuProfile.tier}
-                isMobile={!isDesktop}
-                reducedMotion={reducedMotion}
-                visible={showChromeArches}
-                viewportSelector="#aspirations-s5-stage"
-              />
-            )}
-
-            {/* S1 — Interactive Particle Blob synced to Section 08 Contact stage */}
-            {mountContactBlob && (
-              <DynamicHeroBlob
-                tier={gpuProfile.tier}
-                isMobile={!isDesktop}
-                reducedMotion={reducedMotion}
-                visible={showContactBlob}
-                viewportSelector="#contact-s4-stage"
-              />
-            )}
-
-            {/* S8 — Subtle Global Grain & Vignette */}
-            <GrainOverlay
-              enabled={gpuProfile.tier === "high" || isDesktop}
-              grainOpacity={0.036}
-              vignetteStrength={0.1}
-            />
-          </Canvas>
-        </CanvasErrorBoundary>
+            </Canvas>
+          </CanvasErrorBoundary>
+        </div>
       )}
-    </div>
+    </>
   );
 }

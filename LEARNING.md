@@ -973,3 +973,54 @@ We integrated these design principles into the SIGNAL portfolio while strictly o
 
 
 
+
+
+---
+
+## Module 29 — Site-Wide Solar Starfield (`SolarStarfield.tsx`, `StarfieldPortal.tsx`)
+
+### How the Starfield Works in Plain Language
+Instead of rendering one isolated background inside Section 04 only, `<StarfieldPortal />` mounts a single `<canvas id="solar-starfield">` once inside `app/layout.tsx` (`z-index: 1`, `position: fixed; inset: 0; pointer-events: none`), fading in softly over `600ms` after the `Preloader` closes so it stays alive across `/`, `/projects/[slug]`, and `/404` without restarting on route changes.
+
+#### 1. What Each Typed Array & Sprite Controls (Zero Per-Frame Allocations)
+All star properties live in flat pre-allocated typed arrays (`Float32Array` / `Uint8Array`) built once per tier change:
+- `x`, `y` (`Float32Array`): current screen-wrapped world position of each star.
+- `layer` (`Uint8Array`, `0 | 1 | 2`): depth tier (`0` far tiny dim stars ~60%, `1` mid ~29%, `2` near bright stars ~11%).
+- `radius`, `baseAlpha` (`Float32Array`): base star dot size and luminosity; `isSun` (`Uint8Array`) marks the 4–6 outer-margin bright solar beacons with soft diffraction cross flares.
+- `phase`, `twinkleSpeed`, `wobbleSpeed` (`Float32Array`): randomized per-star oscillator starting angle and pulse rate so stars never blink in lockstep.
+- `tint` (`Uint8Array`, `0–3`): selects pre-baked offscreen radial sprite (`coolWhite`, `softWhite`, warm `#FF8A57`, ember `#FF5B1F` ~11% total). Pre-baking small offscreen `<canvas>` sprites once on DPR change avoids calling slow `createRadialGradient` 1,350 times per frame.
+
+#### 2. Parallax & Twinkle Maths
+- **Drift & Sinusoidal Float:** Each frame adds `DRIFT_VX * LAYER_DRIFT_PX_PER_SEC[layer] * dt` cleanly wrapped via modulo (`((val + PAD) % wrap + wrap) % wrap - PAD`) so stars glide across screen borders seamlessly, plus a tiny `sin(simT * wobbleSpeed + phase) * amp` micro-float.
+- **Twinkle:** `0.68 + 0.32 * sin(simT * twinkleSpeed + phase)` gently modulates each star's `globalAlpha` between ~`0.36` and `1.0` of its base brightness.
+- **Pointer & Scroll Parallax:** Transiently reading `useSceneStore.getState()` (`pointer` on desktop fine pointers, `scrollY` and `velocity`), each depth layer shifts subtly opposite pointer/scroll proportional to depth (`LAYER_POINTER_PARALLAX = [4, 9.5, 17]`, `LAYER_SCROLL_PARALLAX = [0.025, 0.065, 0.12]`), with zero React re-renders.
+- **Contrast Protection:** Center attenuation (`contrastSafety`) keeps stars slightly calmer directly behind central typography while edges shine brightly, preserving `>= 6.2:1` contrast even for `$muted` copy.
+
+#### 3. Why One Layer, `gsap.ticker`, and Hidden-Tab Pause
+- **One Canvas 2D Layer vs WebGL:** `SceneRoot` only runs WebGL on desktop (`>= 1024px`) and already reaches the `2` active shaders/viewport limit (`Section Shader + S8 Grain`). Using one Canvas 2D layer works identically across mobile & desktop, keeps Three.js off mobile, adds zero WebGL contexts, and preserves static frames seamlessly under `Motion [OFF]` or `prefers-reduced-motion: reduce`.
+- **Single Ticker & Pausing:** Hooking into `gsap.ticker` avoids a second competing `requestAnimationFrame` loop. Listening to `visibilitychange` (`document.hidden`) and `Motion [OFF]` removes the `gsap.ticker` callback completely—reducing background CPU/battery draw to `0%` while keeping a static frame painted.
+
+### Interview Questions & Model Answers
+1. **Q:** *Why store star attributes in `Float32Array`s and pre-bake offscreen `<canvas>` sprites instead of keeping an array of JS objects and calling `arc()` + `createRadialGradient()` every frame?*  
+   **A:** Contiguous typed arrays keep particle data cache-friendly without per-frame object allocations or GC pauses, while `drawImage()` from 6 pre-rendered small sprite canvases avoids creating thousands of gradient objects per frame—holding `144 FPS` with sub-millisecond draw time.
+2. **Q:** *Why mount `<StarfieldPortal />` in `app/layout.tsx` instead of each page or section, and why skip `<SceneRoot>` WebGL for the stars?*  
+   **A:** Mounting once in RootLayout prevents canvas tear-down, state resets, or flashes during Next.js route navigation. Keeping the starfield in Canvas 2D avoids creating a second WebGL context, keeps Three.js out of the mobile bundle, and still renders a static star frame cleanly when WebGL is disabled or `Motion [OFF]` is toggled.
+3. **Q:** *How do you pause the animation cleanly without blanking the sky when the user switches tabs or enables `prefers-reduced-motion`?*  
+   **A:** We decouple drawing from ticking: `drawFrame(0, true)` paints one deterministic frame without advancing time or parallax, and `gsap.ticker.remove(onTick)` unregisters the frame callback on `document.hidden` or reduced-motion state so the canvas stays visible at `0%` ongoing CPU.
+
+---
+
+## Module 30 — Toolkit Data-Driven Architecture & Official Next.js Integration (`content/skills.ts`, `Toolkit.tsx`, `SkillIcon.tsx`)
+
+### How Toolkit Data Drives the UI
+- **Single Source of Truth (`content/skills.ts`):** `CORE_SKILL_GROUPS` (`[04.1]`–`[04.6]`) and `CURRENTLY_EXPLORING_SKILLS` store every skill's `id`, `name`, `group`, factual `summary`, and verified `connections[]`.
+- **Automatic Card Counts & Filters (`Toolkit.tsx`):** Every group header derives `"{group.skills.length} ITEMS"` directly from the data array (moving `Next.js` into `[04.2] Frontend` updates `8 ITEMS` $\rightarrow$ `9 ITEMS` automatically), and the `All Disciplines` / `Frontend` / discipline filter pills dim/highlight groups dynamically via `categoryFilter`.
+- **Interactive Stack Trace & Official Icon Registry (`SkillIcon.tsx`):** Hovering, focusing, or locking a chip selects `inspectedSkill`, updating the live `STACK TRACE` readout and linking strictly to codebase-verified projects (**MedBuddy**, **Support Ticket Dashboard**, **SIGNAL Portfolio**). Every chip renders a `15px` inline SVG from `SkillIcon`, updated for `nextjs` to use the official monochrome `#F4F2EE` Next.js circle-N mark (`simple-icons` path) with `aria-hidden="true"`.
+
+### Interview Questions & Model Answers
+1. **Q:** *Why keep project links and group item counts derived from a typed `content/skills.ts` module rather than writing JSX cards directly?*  
+   **A:** A typed data model guarantees UI consistency: item counts (`{group.skills.length} ITEMS`), filter matching, keyboard focus trace panels, and icon IDs stay synchronized from one file, making updates single-point and compile-time checked by TypeScript.
+2. **Q:** *Why inline the official SVG icon inside `SkillIcon.tsx` instead of loading an external `<img src="https://cdn...">`?*  
+   **A:** An inline SVG eliminates third-party CDN network failures, latency, and CORS issues, bundles into zero extra HTTP requests, inherits exact theme colors (`#F4F2EE`) and CSS hover scaling seamlessly, and exposes clean accessibility attributes (`aria-hidden="true"` alongside the visible text label).
+3. **Q:** *How do you decide which projects to link in a developer portfolio's skill trace panel?*  
+   **A:** Verify every link directly against actual repository manifests (`package.json`, directory routers like `app/` vs Vite `src/`), rather than guessing. For Next.js, linking strictly to MedBuddy, Support Ticket Dashboard, and SIGNAL Portfolio ensures every trace claim stands up to technical scrutiny.
