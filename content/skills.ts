@@ -105,6 +105,17 @@ export const CORE_SKILL_GROUPS: SkillCategoryGroup[] = [
         ],
       },
       {
+        id: "nextjs",
+        name: "Next.js",
+        group: "frontend",
+        summary: "App Router Server and Client Components, static dynamic routes, server API routes, and deployment on Vercel.",
+        connections: [
+          { label: "MedBuddy Case Study", context: "Next.js 16 App Router, scoped middleware & PWA", href: "/projects/medbuddy" },
+          { label: "Support Ticket Dashboard", context: "Next.js 16 + Redux Toolkit", href: "https://support-ticket-dashboard-lime.vercel.app/" },
+          { label: "SIGNAL Portfolio", context: "App Router static/SSG pages & /api/contact route" },
+        ],
+      },
+      {
         id: "html5",
         name: "HTML5",
         group: "frontend",
@@ -335,17 +346,6 @@ export const CORE_SKILL_GROUPS: SkillCategoryGroup[] = [
 ];
 
 export const CURRENTLY_EXPLORING_SKILLS: SkillItem[] = [
-  {
-    id: "nextjs",
-    name: "Next.js",
-    group: "exploring",
-    summary: "Exploring App Router Server Components, static dynamic routes, and server API route proxies.",
-    connections: [
-      { label: "SIGNAL Portfolio", context: "This site is built with Next.js 16 App Router" },
-      { label: "MedBuddy Case Study", context: "Next.js 16 App Router + Supabase RLS", href: "/projects/medbuddy" },
-      { label: "Support Ticket Dashboard", context: "Next.js 16 + Redux Toolkit", href: "https://support-ticket-dashboard-lime.vercel.app/" },
-    ],
-  },
   {
     id: "typescript",
     name: "TypeScript",
