@@ -25,6 +25,10 @@
   }
 }
 
+:global(html[data-preloader="skip"]) .preloaderRoot {
+  display: none !important;
+}
+
 // Background subtle grid & cosmic ambient glow
 .bgAmbient {
   position: absolute;

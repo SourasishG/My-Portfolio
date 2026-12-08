@@ -171,9 +171,8 @@ export function Beyond() {
                   src="/images/profile/portrait-alt.jpg"
                   alt={BEYOND_COPY.portraitAlt}
                   fill
-                  priority
                   sizes="(max-width: 1023px) 92vw, 440px"
-                  quality={95}
+                  quality={90}
                   className={styles.stageImage}
                 />
               </div>

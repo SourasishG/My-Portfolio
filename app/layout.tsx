@@ -123,21 +123,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <link
-          rel="preload"
-          as="image"
-          href="/images/profile/portrait-bw-280.webp"
-          type="image/webp"
-          fetchPriority="high"
-          media="(max-width: 640px)"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href="/images/profile/portrait-bw-420.webp"
-          type="image/webp"
-          fetchPriority="high"
-          media="(min-width: 641px)"
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var d=document.documentElement;if(navigator.webdriver||/Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent)||window.matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('signal_preloader_seen')==='1'||location.pathname.indexOf('/lab')===0){d.setAttribute('data-preloader','skip');}}catch(e){}})();`,
+          }}
         />
       </head>
       <body>

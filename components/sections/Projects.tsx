@@ -362,7 +362,6 @@ export function Projects() {
                       alt={activeDesktopScreen.alt}
                       fill
                       sizes="(max-width: 1023px) 94vw, 760px"
-                      priority={activeDesktopScreen.id === "medbuddy-landing"}
                       className={styles.stageImage}
                       style={{ opacity: s3ShaderVisible ? 0 : 1 }}
                     />
