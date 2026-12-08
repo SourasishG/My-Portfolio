@@ -204,12 +204,17 @@
 // ----------------------------------------------------
 .centralStageWrap {
   position: relative;
-  width: min(52vw, clamp(192px, 31vh, 290px));
+  width: min(92vw, 360px);
   aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-block: clamp(1rem, 2.2vh, 1.35rem);
+  margin-block: clamp(1.5rem, 3.2vh, 2.25rem);
+
+  @include respond-up($bp-sm) {
+    width: clamp(368px, 21.8vw + 200px, 576px);
+    margin-block: clamp(1.75rem, 3.2vh, 2.4rem);
+  }
 }
 
 .rotaryDialSvg {
@@ -220,6 +225,23 @@
   pointer-events: none;
   z-index: 2;
   overflow: visible;
+}
+
+.northGuide {
+  position: absolute;
+  top: 1.7%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 13.5%;
+  border-left: 1.5px dashed var(--ember, #FF5B1F);
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.92;
+
+  @include respond-up($bp-sm) {
+    height: 22.5%;
+  }
 }
 
 .dialLabel {
@@ -253,15 +275,25 @@
 }
 
 .dialLabelN {
-  top: -18px;
+  top: -20px;
   left: 50%;
   transform: translateX(-50%);
+  color: var(--ember, #FF5B1F);
+  font-weight: 500;
+
+  @include respond-up($bp-sm) {
+    top: -22px;
+  }
 }
 
 .dialLabelS {
-  bottom: -18px;
+  bottom: -22px;
   left: 50%;
   transform: translateX(-50%);
+
+  @include respond-up($bp-sm) {
+    bottom: -24px;
+  }
 }
 
 .dialLabelNE,
@@ -270,7 +302,7 @@
 .dialLabelNW {
   display: flex;
   flex-direction: column;
-  max-width: 74px;
+  max-width: 76px;
 
   @include respond-up($bp-sm) {
     display: inline;
@@ -279,53 +311,76 @@
 }
 
 .dialLabelNE {
-  top: 18%;
-  left: calc(100% + 5px);
-  text-align: left;
-  @include respond-up($bp-md) {
-    left: calc(100% + 12px);
+  top: 2%;
+  right: 0;
+  text-align: right;
+
+  @include respond-up($bp-sm) {
+    top: 24%;
+    left: calc(92% + 14px);
+    right: auto;
+    text-align: left;
   }
 }
 
 .dialLabelSE {
-  bottom: 18%;
-  left: calc(100% + 5px);
-  text-align: left;
-  @include respond-up($bp-md) {
-    left: calc(100% + 12px);
+  bottom: 2%;
+  right: 0;
+  text-align: right;
+
+  @include respond-up($bp-sm) {
+    bottom: 24%;
+    left: calc(92% + 14px);
+    right: auto;
+    text-align: left;
   }
 }
 
 .dialLabelSW {
-  bottom: 18%;
-  right: calc(100% + 5px);
-  text-align: right;
-  @include respond-up($bp-md) {
-    right: calc(100% + 12px);
+  bottom: 2%;
+  left: 0;
+  text-align: left;
+
+  @include respond-up($bp-sm) {
+    bottom: 24%;
+    right: calc(92% + 14px);
+    left: auto;
+    text-align: right;
   }
 }
 
 .dialLabelNW {
-  top: 18%;
-  right: calc(100% + 5px);
-  text-align: right;
-  @include respond-up($bp-md) {
-    right: calc(100% + 12px);
+  top: 2%;
+  left: 0;
+  text-align: left;
+
+  @include respond-up($bp-sm) {
+    top: 24%;
+    right: calc(92% + 14px);
+    left: auto;
+    text-align: right;
   }
 }
 
 .portraitCenterCard {
   position: relative;
-  width: 68%;
+  width: min(78vw, 300px);
   aspect-ratio: 1 / 1;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 0 42px rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 0 38px rgba(77, 168, 255, 0.1),
+    0 0 68px rgba(0, 0, 0, 0.9);
   background-color: transparent;
+
+  @include respond-up($bp-sm) {
+    width: 62.5%;
+  }
 }
 
 .portraitStageAnchor {
