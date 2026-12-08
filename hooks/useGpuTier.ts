@@ -59,11 +59,15 @@ export function useGpuTier(): GpuProfile {
       }
 
       try {
-        const result = await getGPUTier();
+        const result = await getGPUTier({
+          override: {
+            // Avoid third-party unpkg.com CDN requests; classify hardware cleanly from local WebGL renderer info
+            loadBenchmarks: async () => ["5.0.0"] as unknown as never[],
+          },
+        });
         if (!active) return;
 
         // Tier 0 / BLOCKLISTED / <15 FPS hardware cannot sustain smooth interactive WebGL.
-        // FALLBACK (e.g. benchmark CDN blocked or unlisted GPU) keeps safe mid density if WebGL works.
         const isBenchmarkedFail =
           result.type === "BLOCKLISTED" ||
           result.type === "WEBGL_UNSUPPORTED" ||
@@ -71,7 +75,19 @@ export function useGpuTier(): GpuProfile {
 
         let mapped: GpuTierLevel = "mid";
         if (result.type === "FALLBACK") {
-          mapped = window.innerWidth < 768 ? "low" : "mid";
+          const gpuName = result.gpu ?? "";
+          const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4;
+          const isDesktopCapable =
+            window.innerWidth >= 1024 &&
+            cores >= 4 &&
+            /nvidia|geforce|radeon|apple m|intel.*(iris|arc)/i.test(gpuName);
+          if (window.innerWidth < 768) {
+            mapped = "low";
+          } else if (isDesktopCapable) {
+            mapped = "high";
+          } else {
+            mapped = "mid";
+          }
         } else if (result.tier >= 3) {
           mapped = "high";
         } else if (result.tier === 2) {

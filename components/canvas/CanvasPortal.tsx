@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import { useSceneStore } from "@/lib/store";
 
 const DynamicSceneRoot = dynamic(
   () => import("@/components/canvas/SceneRoot").then((mod) => mod.SceneRoot),
@@ -10,44 +11,64 @@ const DynamicSceneRoot = dynamic(
 );
 
 /**
- * Client-side wrapper required by Next.js 16 App Router to load `<SceneRoot>` with `ssr: false`
- * outside Server Components. Defers heavy WebGL context initialization until the page finishes
- * loading and hits an idle slice on desktop devices.
- * Touch / mobile devices stay 100% lightweight on Tier 0/1 vector and halftone DOM fallbacks.
+ * Client-side wrapper loading `<SceneRoot>` strictly on desktop Home (`/`) with `ssr: false`.
+ * Defers Three.js / R3F bundle & context initialization until Preloader completes AND either
+ * first user input (`pointermove`/`wheel`/`keydown`) occurs or a gentle idle window settles,
+ * keeping initial First Paint, Hero LCP, and TBT completely free of 3D setup contention.
  */
 export function CanvasPortal() {
   const pathname = usePathname();
-  const isLabRoute = pathname?.startsWith("/lab") ?? false;
+  const isHomeRoute = pathname === "/";
+  const preloaderDone = useSceneStore((s) => s.preloaderDone);
   const [readyToMount, setReadyToMount] = useState(false);
 
   useEffect(() => {
-    // Only mount WebGL canvas on desktop viewports (min-width: 1024px) outside /lab
-    if (isLabRoute || typeof window === "undefined" || window.innerWidth < 1024) {
+    if (!isHomeRoute || !preloaderDone || typeof window === "undefined" || window.innerWidth < 1024) {
       return;
     }
 
+    let cancelled = false;
     let timeoutId: number | null = null;
     let idleId: number | null = null;
 
-    const scheduleMount = () => {
-      if ("requestIdleCallback" in window) {
-        idleId = window.requestIdleCallback(
-          () => setReadyToMount(true),
-          { timeout: 2500 }
-        );
-      } else {
-        timeoutId = setTimeout(() => setReadyToMount(true), 1200) as unknown as number;
-      }
+    const mountNow = () => {
+      if (cancelled) return;
+      cleanupListeners();
+      setReadyToMount(true);
+    };
+
+    const cleanupListeners = () => {
+      window.removeEventListener("pointermove", mountNow);
+      window.removeEventListener("wheel", mountNow);
+      window.removeEventListener("keydown", mountNow);
+      window.removeEventListener("touchstart", mountNow);
+    };
+
+    window.addEventListener("pointermove", mountNow, { passive: true, once: true });
+    window.addEventListener("wheel", mountNow, { passive: true, once: true });
+    window.addEventListener("keydown", mountNow, { passive: true, once: true });
+    window.addEventListener("touchstart", mountNow, { passive: true, once: true });
+
+    const scheduleIdle = () => {
+      timeoutId = window.setTimeout(() => {
+        if ("requestIdleCallback" in window) {
+          idleId = window.requestIdleCallback(mountNow, { timeout: 1500 });
+        } else {
+          mountNow();
+        }
+      }, 3200);
     };
 
     if (document.readyState === "complete") {
-      scheduleMount();
+      scheduleIdle();
     } else {
-      window.addEventListener("load", scheduleMount, { once: true });
+      window.addEventListener("load", scheduleIdle, { once: true });
     }
 
     return () => {
-      window.removeEventListener("load", scheduleMount);
+      cancelled = true;
+      window.removeEventListener("load", scheduleIdle);
+      cleanupListeners();
       if (idleId !== null && "cancelIdleCallback" in window) {
         window.cancelIdleCallback(idleId);
       }
@@ -55,9 +76,9 @@ export function CanvasPortal() {
         clearTimeout(timeoutId);
       }
     };
-  }, [isLabRoute]);
+  }, [isHomeRoute, preloaderDone]);
 
-  if (isLabRoute || !readyToMount) {
+  if (!isHomeRoute || !readyToMount) {
     return null;
   }
 

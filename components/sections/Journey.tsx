@@ -483,6 +483,7 @@ export function Journey() {
                                   alt={cert.imageAlt ?? `${cert.title} certificate`}
                                   width={cert.imageWidth}
                                   height={cert.imageHeight}
+                                  loading={gsapArmed ? "eager" : "lazy"}
                                   sizes="(max-width: 767px) 92vw, 380px"
                                   className={styles.certScanImg}
                                 />

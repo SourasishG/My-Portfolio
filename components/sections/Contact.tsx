@@ -501,6 +501,8 @@ export function Contact() {
             </div>
 
             <form
+              name="contact"
+              aria-label="Send a direct message to Sourasish Ghosh"
               className={styles.form}
               onSubmit={handleSubmit(onSubmit)}
               noValidate

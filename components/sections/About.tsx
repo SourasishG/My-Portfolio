@@ -196,7 +196,7 @@ export function About() {
                   alt={ABOUT_COPY.portraitAlt}
                   fill
                   sizes="(max-width: 1023px) 92vw, 460px"
-                  quality={90}
+                  quality={75}
                   className={styles.portraitImg}
                 />
               </div>

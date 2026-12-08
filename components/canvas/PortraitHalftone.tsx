@@ -21,7 +21,7 @@ export interface PortraitHalftoneProps {
 }
 
 export function PortraitHalftone({
-  textureSrc = "/images/profile/portrait-bw.webp",
+  textureSrc = "/images/profile/portrait-bw-420.webp",
   depthSrc = "/images/profile/portrait-depth.png",
   dotScale = 84,
   depthDisplacement = 0.28,
