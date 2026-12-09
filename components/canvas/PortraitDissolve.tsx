@@ -197,7 +197,6 @@ export function PortraitDissolve({
       gridSpec.enablePointer,
       gridSpec.enableWave,
       glPixelRatio,
-      standaloneScale,
       labCurlScale,
       labShearAmp,
     ]
