@@ -231,21 +231,84 @@
   transition: opacity 0.14s linear;
 }
 
-.northGuide {
+.needlePivot {
   position: absolute;
-  top: 1.7%;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  transform: rotate(calc(var(--needle-deg, 0) * 1deg));
+  transform-origin: 50% 50%;
+  will-change: transform;
+  opacity: calc(var(--dial-scroll-fade, 1) * 0.94);
+  transition: opacity 0.14s linear;
+}
+
+.needleShaft {
+  position: absolute;
+  top: 1.667%;
   left: 50%;
   transform: translateX(-50%);
   width: 0;
-  height: 13.5%;
+  height: 6.4%;
   border-left: 1.5px dashed var(--ember, #FF5B1F);
+  filter: drop-shadow(0 0 5px rgba(255, 91, 31, 0.55));
+
+  @include respond-up($bp-sm) {
+    height: 17.083%;
+  }
+}
+
+.needleTip {
+  position: absolute;
+  top: 1.667%;
+  left: 50%;
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background-color: var(--ember, #FF5B1F);
+  box-shadow: 0 0 8px rgba(255, 91, 31, 0.85);
+}
+
+.needleTail {
+  position: absolute;
+  top: 92%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 2.2%;
+  border-left: 1px solid rgba(244, 242, 238, 0.3);
+
+  @include respond-up($bp-sm) {
+    top: 81.25%;
+    height: 2.8%;
+  }
+}
+
+.bearingReadout {
+  position: absolute;
+  bottom: -22px;
+  right: 4px;
+  font-family: $font-mono;
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  color: rgba(243, 245, 249, 0.86);
   pointer-events: none;
   z-index: 3;
-  opacity: calc(var(--dial-scroll-fade, 1) * 0.92);
+  font-variant-numeric: tabular-nums;
+  opacity: var(--dial-scroll-fade, 1);
   transition: opacity 0.14s linear;
 
   @include respond-up($bp-sm) {
-    height: 22.5%;
+    bottom: auto;
+    right: auto;
+    top: 50%;
+    left: calc(92% + 14px);
+    transform: translateY(-50%);
+  }
+
+  @include respond-up($bp-md) {
+    font-size: 0.6875rem;
   }
 }
 
@@ -261,7 +324,19 @@
   z-index: 3;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
   opacity: var(--dial-scroll-fade, 1);
-  transition: opacity 0.14s linear;
+  transition:
+    opacity 0.14s linear,
+    color 0.22s ease,
+    text-shadow 0.22s ease;
+
+  &[data-lock="true"] {
+    color: #ffffff;
+    text-shadow: 0 0 10px rgba(255, 255, 255, 0.52);
+
+    .dialDeg {
+      color: #ffffff;
+    }
+  }
 
   @include respond-up($bp-md) {
     font-size: 0.6875rem;
@@ -271,6 +346,7 @@
 
 .dialDeg {
   color: rgba(243, 245, 249, 0.92);
+  transition: color 0.22s ease;
 }
 
 .dialSep {
@@ -285,8 +361,16 @@
   top: -20px;
   left: 50%;
   transform: translateX(-50%);
-  color: var(--ember, #FF5B1F);
   font-weight: 500;
+
+  &[data-near-north="true"] {
+    color: var(--ember, #FF5B1F);
+    text-shadow: 0 0 10px rgba(255, 91, 31, 0.42);
+
+    .dialDeg {
+      color: var(--ember, #FF5B1F);
+    }
+  }
 
   @include respond-up($bp-sm) {
     top: -22px;

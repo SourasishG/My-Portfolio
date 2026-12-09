@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import {
@@ -16,9 +16,10 @@ import { HERO_COPY } from "@/content/copy";
 import { SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { ensureGsapRegistered, gsap, ScrollTrigger } from "@/lib/gsap";
-import { playRotaryTick } from "@/lib/sound";
 import { useSceneStore } from "@/lib/store";
 import styles from "./Hero.module.scss";
+
+const COMPASS_LABEL_BEARINGS = [0, 60, 120, 180, 240, 300] as const;
 
 /**
  * Section 01 — Presence Hero (`#hero`).
@@ -35,7 +36,16 @@ export function Hero() {
   const sectionRef = useRef<HTMLElement>(null);
   const nameRef = useRef<HTMLHeadingElement>(null);
   const rotaryStageRef = useRef<HTMLDivElement>(null);
-  const lastSectorRef = useRef<number>(-1);
+  const needlePivotRef = useRef<HTMLDivElement>(null);
+  const bearingReadoutRef = useRef<HTMLSpanElement>(null);
+  const dialLabelRefs = useRef<(HTMLSpanElement | null)[]>([]);
+
+  const setDialLabelRef = useCallback(
+    (index: number) => (el: HTMLSpanElement | null) => {
+      dialLabelRefs.current[index] = el;
+    },
+    []
+  );
 
   const reducedMotion = useReducedMotion();
   const useStaticFallback = useSceneStore((s) => s.useStaticFallback);
@@ -153,98 +163,275 @@ export function Hero() {
     { scope: sectionRef, dependencies: [reducedMotion, motionEnabled, preloaderDone], revertOnUpdate: true }
   );
 
-  // High-frequency pointer tracking on the central rotary stage (parallax, specular, audio ticks; zero React setState per frame)
+  // Single shared Hero GSAP-ticker loop driving mouse-tracking compass needle, bearing readout, 8° lock-on glow, and portrait parallax
   useEffect(() => {
+    const sectionEl = sectionRef.current;
     const stageEl = rotaryStageRef.current;
-    if (!stageEl) return;
+    const needleEl = needlePivotRef.current;
+    if (!sectionEl || !stageEl || !needleEl) return;
 
-    const resetParallaxVars = () => {
+    const resetStaticNorth = () => {
       stageEl.style.setProperty("--px", "0");
       stageEl.style.setProperty("--py", "0");
       stageEl.style.setProperty("--spec-active", "0");
+      needleEl.style.setProperty("--needle-deg", "0");
+      if (bearingReadoutRef.current) {
+        bearingReadoutRef.current.textContent = "000°";
+      }
+      for (let i = 0; i < dialLabelRefs.current.length; i++) {
+        const label = dialLabelRefs.current[i];
+        if (!label) continue;
+        label.dataset.lock = "false";
+        label.dataset.nearNorth = i === 0 ? "true" : "false";
+      }
     };
 
     if (reducedMotion || !motionEnabled) {
-      resetParallaxVars();
+      resetStaticNorth();
       return;
     }
 
     const isFinePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const isCoarseDevice =
+      !isFinePointer && window.matchMedia("(hover: none), (pointer: coarse)").matches;
+
     let cachedCenterX = 0;
     let cachedCenterY = 0;
     let cachedWidth = 1;
-    let pendingEvent: { clientX: number; clientY: number; pointerType: string } | null = null;
-    let rafId: number | null = null;
+    let heroInView = true;
+    let tabHidden = document.visibilityState === "hidden";
 
-    const measureStage = () => {
+    // Physics state (continuous unwrapped degrees so 359° <-> 0° crosses cleanly shortest-way)
+    let currentDeg = 0;
+    let angularVelocity = 0;
+    let pointerDeg: number | null = null;
+    let lastClientX: number | null = null;
+    let lastClientY: number | null = null;
+    let pointerActive = false;
+    let windowLeft = false;
+    let lastInputAt = 0;
+    let touchTimestamp = 0;
+    let idleReturnStartAt: number | null = null;
+    let lastTickMs = performance.now();
+    let lastReadoutMs = 0;
+    let lastDisplayedDeg = -1;
+    let lastLockIdx = -1;
+    let lastNearNorth = false;
+    let startSweepTime = performance.now();
+
+    let parallaxCurX = 0;
+    let parallaxCurY = 0;
+    let parallaxTargetX = 0;
+    let parallaxTargetY = 0;
+    let specActive = false;
+
+    const recomputeBearingFromCoords = (clientX: number, clientY: number) => {
+      const dx = clientX - cachedCenterX;
+      const dy = clientY - cachedCenterY;
+      let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+      if (deg < 0) deg += 360;
+      pointerDeg = deg;
+      if (isFinePointer && !isCoarseDevice) {
+        const vw = Math.max(1, window.innerWidth);
+        const vh = Math.max(1, window.innerHeight);
+        parallaxTargetX = Math.max(-1, Math.min(1, dx / (vw * 0.45)));
+        parallaxTargetY = Math.max(-1, Math.min(1, dy / (vh * 0.45)));
+      }
+    };
+
+    const measureDialRect = () => {
       const rect = stageEl.getBoundingClientRect();
       cachedWidth = Math.max(1, rect.width);
       cachedCenterX = rect.left + rect.width * 0.5;
       cachedCenterY = rect.top + rect.height * 0.5;
-    };
-    measureStage();
-
-    const applyPointerFrame = () => {
-      rafId = null;
-      const ev = pendingEvent;
-      if (!ev) return;
-      pendingEvent = null;
-
-      const dx = ev.clientX - cachedCenterX;
-      const dy = ev.clientY - cachedCenterY;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist <= cachedWidth * 0.85) {
-        let angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-        if (angle < 0) angle += 360;
-        const sectorIdx = Math.floor(angle / 60);
-        if (sectorIdx !== lastSectorRef.current) {
-          lastSectorRef.current = sectorIdx;
-          playRotaryTick();
-        }
+      // Keep pointing at stationary viewport cursor when Hero scrolls relative to cursor
+      if (pointerActive && lastClientX !== null && lastClientY !== null) {
+        recomputeBearingFromCoords(lastClientX, lastClientY);
       }
+    };
+    measureDialRect();
 
-      if (isFinePointer && ev.pointerType !== "touch") {
-        const vw = Math.max(1, window.innerWidth);
-        const vh = Math.max(1, window.innerHeight);
-        const normX = Math.max(-1, Math.min(1, dx / (vw * 0.45)));
-        const normY = Math.max(-1, Math.min(1, dy / (vh * 0.45)));
-        const specX = 50 + normX * 32;
-        const specY = 44 + normY * 32;
-        stageEl.style.setProperty("--px", normX.toFixed(3));
-        stageEl.style.setProperty("--py", normY.toFixed(3));
-        stageEl.style.setProperty("--spec-x", `${specX.toFixed(1)}%`);
-        stageEl.style.setProperty("--spec-y", `${specY.toFixed(1)}%`);
-        stageEl.style.setProperty("--spec-active", "1");
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(measureDialRect);
+      resizeObserver.observe(stageEl);
+    }
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        heroInView = entry.isIntersecting;
+      },
+      { threshold: 0, rootMargin: "120px 0px" }
+    );
+    intersectionObserver.observe(sectionEl);
+
+    const updateTargetFromPoint = (clientX: number, clientY: number, isTouchInput: boolean) => {
+      const now = performance.now();
+      lastClientX = clientX;
+      lastClientY = clientY;
+      recomputeBearingFromCoords(clientX, clientY);
+      pointerActive = true;
+      windowLeft = false;
+      idleReturnStartAt = null;
+      lastInputAt = now;
+
+      if (isTouchInput) {
+        touchTimestamp = now;
+      } else if (isFinePointer) {
+        specActive = true;
       }
     };
 
     const handlePointerMove = (e: PointerEvent) => {
-      pendingEvent = {
-        clientX: e.clientX,
-        clientY: e.clientY,
-        pointerType: e.pointerType,
-      };
-      if (rafId === null) {
-        rafId = requestAnimationFrame(applyPointerFrame);
+      if (e.pointerType === "touch") return;
+      updateTargetFromPoint(e.clientX, e.clientY, false);
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        updateTargetFromPoint(e.clientX, e.clientY, true);
       }
     };
 
-    const handlePointerLeave = () => {
-      pendingEvent = null;
-      resetParallaxVars();
+    const handleTouchStart = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      if (!touch) return;
+      updateTargetFromPoint(touch.clientX, touch.clientY, true);
     };
 
+    const handleWindowLeave = () => {
+      windowLeft = true;
+      idleReturnStartAt = performance.now();
+      parallaxTargetX = 0;
+      parallaxTargetY = 0;
+      specActive = false;
+    };
+
+    const handleVisibilityChange = () => {
+      tabHidden = document.visibilityState === "hidden";
+      if (!tabHidden) {
+        lastTickMs = performance.now();
+      }
+    };
+
+    const tick = () => {
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTickMs) / 1000));
+      lastTickMs = now;
+
+      if (!heroInView || tabHidden) return;
+
+      let targetModDeg = 0;
+      const isPointerIdle = !pointerActive || windowLeft || now - lastInputAt > 4000;
+
+      if (isCoarseDevice && (touchTimestamp === 0 || now - touchTimestamp > 4000)) {
+        // Gentle ~40s continuous sweep (9 deg/sec) on untouched coarse-pointer devices
+        const sweepElapsedSec = (now - startSweepTime) / 1000;
+        targetModDeg = (sweepElapsedSec * 9) % 360;
+      } else if (!isPointerIdle && pointerDeg !== null) {
+        targetModDeg = pointerDeg;
+      } else {
+        // Idle > 4s or window left: drift gently back toward 000° North with subtle decaying sway
+        if (idleReturnStartAt === null) {
+          idleReturnStartAt = now;
+        }
+        const idleSec = (now - idleReturnStartAt) / 1000;
+        const gentleSway = Math.sin(idleSec * 1.45) * 7.5 * Math.exp(-idleSec * 0.52);
+        targetModDeg = ((gentleSway % 360) + 360) % 360;
+        parallaxTargetX = 0;
+        parallaxTargetY = 0;
+        specActive = false;
+      }
+
+      // Shortest angular delta across 359° <-> 0° seam
+      const curMod = ((currentDeg % 360) + 360) % 360;
+      const deltaAngle = ((targetModDeg - curMod + 540) % 360) - 180;
+      const targetUnwrapped = currentDeg + deltaAngle;
+
+      // Slightly under-damped spring (zeta ~ 0.93) gives magnetic needle inertia
+      const stiffness = isPointerIdle && !isCoarseDevice ? 28 : 138;
+      const damping = isPointerIdle && !isCoarseDevice ? 11 : 22;
+      const force = (targetUnwrapped - currentDeg) * stiffness;
+      angularVelocity += (force - angularVelocity * damping) * dt;
+      currentDeg += angularVelocity * dt;
+
+      needleEl.style.setProperty("--needle-deg", currentDeg.toFixed(2));
+
+      const displayMod = Math.round(((currentDeg % 360) + 360) % 360) % 360;
+
+      // Update numeric readout <= 15 Hz without React re-renders
+      if (bearingReadoutRef.current && now - lastReadoutMs >= 67 && displayMod !== lastDisplayedDeg) {
+        lastReadoutMs = now;
+        lastDisplayedDeg = displayMod;
+        bearingReadoutRef.current.textContent = `${String(displayMod).padStart(3, "0")}°`;
+      }
+
+      // Gentle 8° lock-on glow on the six labelled bearings + North highlight
+      const normalizedCur = ((currentDeg % 360) + 360) % 360;
+      let activeLockIdx = -1;
+      for (let i = 0; i < COMPASS_LABEL_BEARINGS.length; i++) {
+        const diff = Math.abs(((normalizedCur - COMPASS_LABEL_BEARINGS[i] + 540) % 360) - 180);
+        if (diff <= 8) {
+          activeLockIdx = i;
+          break;
+        }
+      }
+      const nearNorth = activeLockIdx === 0;
+      if (activeLockIdx !== lastLockIdx || nearNorth !== lastNearNorth) {
+        lastLockIdx = activeLockIdx;
+        lastNearNorth = nearNorth;
+        for (let i = 0; i < COMPASS_LABEL_BEARINGS.length; i++) {
+          const el = dialLabelRefs.current[i];
+          if (!el) continue;
+          el.dataset.lock = i === activeLockIdx ? "true" : "false";
+          if (i === 0) {
+            el.dataset.nearNorth = nearNorth ? "true" : "false";
+          }
+        }
+      }
+
+      // Smooth fine-pointer photo parallax & specular highlight in the same single loop
+      if (isFinePointer) {
+        const pAlpha = 1 - Math.exp(-dt * 10);
+        parallaxCurX += (parallaxTargetX - parallaxCurX) * pAlpha;
+        parallaxCurY += (parallaxTargetY - parallaxCurY) * pAlpha;
+        stageEl.style.setProperty("--px", parallaxCurX.toFixed(3));
+        stageEl.style.setProperty("--py", parallaxCurY.toFixed(3));
+        const specX = 50 + parallaxCurX * 32;
+        const specY = 44 + parallaxCurY * 32;
+        stageEl.style.setProperty("--spec-x", `${specX.toFixed(1)}%`);
+        stageEl.style.setProperty("--spec-y", `${specY.toFixed(1)}%`);
+        stageEl.style.setProperty("--spec-active", specActive ? "1" : "0");
+      }
+
+      void cachedWidth;
+    };
+
+    resetStaticNorth();
+    startSweepTime = performance.now();
+    gsap.ticker.add(tick);
+
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
-    window.addEventListener("scroll", measureStage, { passive: true });
-    window.addEventListener("resize", measureStage, { passive: true });
-    document.documentElement.addEventListener("mouseleave", handlePointerLeave);
+    window.addEventListener("pointerdown", handlePointerDown, { passive: true });
+    window.addEventListener("touchstart", handleTouchStart, { passive: true });
+    window.addEventListener("scroll", measureDialRect, { passive: true });
+    window.addEventListener("resize", measureDialRect, { passive: true });
+    document.documentElement.addEventListener("mouseleave", handleWindowLeave);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
+      gsap.ticker.remove(tick);
+      resizeObserver?.disconnect();
+      intersectionObserver.disconnect();
       window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("scroll", measureStage);
-      window.removeEventListener("resize", measureStage);
-      document.documentElement.removeEventListener("mouseleave", handlePointerLeave);
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("touchstart", handleTouchStart);
+      window.removeEventListener("scroll", measureDialRect);
+      window.removeEventListener("resize", measureDialRect);
+      document.documentElement.removeEventListener("mouseleave", handleWindowLeave);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [reducedMotion, motionEnabled]);
 
@@ -297,57 +484,68 @@ export function Hero() {
         {/* Central Grand Rotary Tuner Stage */}
         <div className={styles.centralStageWrap} ref={rotaryStageRef}>
           {/* High-Contrast WCAG AA Orbital Degree Callouts */}
-          <span className={`${styles.dialLabel} ${styles.dialLabelN}`} aria-hidden="true">000° · REST APIS</span>
-          <span className={`${styles.dialLabel} ${styles.dialLabelNE}`} aria-hidden="true">
+          <span
+            ref={setDialLabelRef(0)}
+            data-lock="true"
+            data-near-north="true"
+            className={`${styles.dialLabel} ${styles.dialLabelN}`}
+            aria-hidden="true"
+          >
+            <span className={styles.dialDeg}>000°</span>
+            <span className={styles.dialSep} aria-hidden="true"> · </span>
+            <span>REST APIS</span>
+          </span>
+          <span ref={setDialLabelRef(1)} data-lock="false" className={`${styles.dialLabel} ${styles.dialLabelNE}`} aria-hidden="true">
             <span className={styles.dialDeg}>060°</span>
             <span className={styles.dialSep} aria-hidden="true"> · </span>
             <span>POSTGRESQL</span>
           </span>
-          <span className={`${styles.dialLabel} ${styles.dialLabelSE}`} aria-hidden="true">
+          <span ref={setDialLabelRef(2)} data-lock="false" className={`${styles.dialLabel} ${styles.dialLabelSE}`} aria-hidden="true">
             <span className={styles.dialDeg}>120°</span>
             <span className={styles.dialSep} aria-hidden="true"> · </span>
             <span>AWS DEVOPS</span>
           </span>
-          <span className={`${styles.dialLabel} ${styles.dialLabelS}`} aria-hidden="true">180° · GLSL SHADERS</span>
-          <span className={`${styles.dialLabel} ${styles.dialLabelSW}`} aria-hidden="true">
+          <span ref={setDialLabelRef(3)} data-lock="false" className={`${styles.dialLabel} ${styles.dialLabelS}`} aria-hidden="true">
+            <span className={styles.dialDeg}>180°</span>
+            <span className={styles.dialSep} aria-hidden="true"> · </span>
+            <span>GLSL SHADERS</span>
+          </span>
+          <span ref={setDialLabelRef(4)} data-lock="false" className={`${styles.dialLabel} ${styles.dialLabelSW}`} aria-hidden="true">
             <span className={styles.dialDeg}>240°</span>
             <span className={styles.dialSep} aria-hidden="true"> · </span>
             <span>APPLIED AI</span>
           </span>
-          <span className={`${styles.dialLabel} ${styles.dialLabelNW}`} aria-hidden="true">
+          <span ref={setDialLabelRef(5)} data-lock="false" className={`${styles.dialLabel} ${styles.dialLabelNW}`} aria-hidden="true">
             <span className={styles.dialDeg}>300°</span>
             <span className={styles.dialSep} aria-hidden="true"> · </span>
             <span>REACT 19</span>
           </span>
 
-          {/* Two Thin Concentric Compass Rings Overlay (outer ring + cardinal ticks + north ember marker) */}
+          {/* Outer Concentric Ring & Cardinal Reference Ticks */}
           <svg
             className={styles.rotaryDialSvg}
             viewBox="0 0 600 600"
             fill="none"
             aria-hidden="true"
           >
-            {/* Outer faint concentric compass ring (~1.6x portrait diameter on desktop) */}
             <circle cx="300" cy="300" r="290" stroke="rgba(255, 255, 255, 0.09)" strokeWidth="1" />
-
-            {/* North ember tick & marker */}
-            <line x1="300" y1="0" x2="300" y2="20" stroke="#FF5B1F" strokeWidth="1.75" />
-            <circle
-              cx="300"
-              cy="10"
-              r="3.2"
-              fill="#FF5B1F"
-              filter="drop-shadow(0 0 6px rgba(255, 91, 31, 0.75))"
-            />
-
-            {/* Short horizontal center-height left/right ticks + faint south tick */}
+            <line x1="300" y1="2" x2="300" y2="20" stroke="rgba(255, 255, 255, 0.34)" strokeWidth="1" />
             <line x1="2" y1="300" x2="22" y2="300" stroke="rgba(255, 255, 255, 0.34)" strokeWidth="1" />
             <line x1="578" y1="300" x2="598" y2="300" stroke="rgba(255, 255, 255, 0.34)" strokeWidth="1" />
             <line x1="300" y1="578" x2="300" y2="598" stroke="rgba(255, 255, 255, 0.24)" strokeWidth="1" />
           </svg>
 
-          {/* Ember dashed vertical line from north marker down to top of the head */}
-          <span className={styles.northGuide} aria-hidden="true" />
+          {/* Single GPU-Rotated Compass Needle (shaft strictly outside inner ring + ember tip + faint opposite tail) */}
+          <div ref={needlePivotRef} className={styles.needlePivot} aria-hidden="true">
+            <span className={styles.needleTip} />
+            <span className={styles.needleShaft} />
+            <span className={styles.needleTail} />
+          </div>
+
+          {/* Live Bearing Telemetry Readout (throttled <= 15 Hz, purely decorative) */}
+          <span ref={bearingReadoutRef} className={styles.bearingReadout} aria-hidden="true">
+            000°
+          </span>
 
           {/* Central 3D Portrait Stage Frame (LCP <img> kept in DOM, fades visually once WebGL particles render) */}
           <div className={styles.portraitCenterCard}>
