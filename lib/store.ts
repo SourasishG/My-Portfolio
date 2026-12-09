@@ -25,6 +25,7 @@ interface SceneState {
   projectUV: { x: number; y: number }; // Normalized [0..1] pointer inside #projects-s3-stage
   projectHover: number; // 0 resting halftone -> 1 interactive lens -> 2 full-color lock
   projectShaderReady: boolean;
+  portraitDissolveReady: boolean;
   velocityShaderReady: boolean;
   chromeArchesReady: boolean;
   glassObjectReady: boolean;
@@ -47,6 +48,7 @@ interface SceneState {
   setProjectVisual: (src: string, width: number, height: number) => void;
   setProjectPointer: (x: number, y: number, hover: number) => void;
   setProjectShaderReady: (ready: boolean) => void;
+  setPortraitDissolveReady: (ready: boolean) => void;
   setVelocityShaderReady: (ready: boolean) => void;
   setChromeArchesReady: (ready: boolean) => void;
   setGlassObjectReady: (ready: boolean) => void;
@@ -76,6 +78,7 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   projectUV: { x: 0.5, y: 0.5 },
   projectHover: 0,
   projectShaderReady: false,
+  portraitDissolveReady: false,
   velocityShaderReady: false,
   chromeArchesReady: false,
   glassObjectReady: false,
@@ -129,6 +132,12 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   setProjectShaderReady: (projectShaderReady) => {
     if (get().projectShaderReady !== projectShaderReady) {
       set({ projectShaderReady });
+    }
+  },
+
+  setPortraitDissolveReady: (portraitDissolveReady) => {
+    if (get().portraitDissolveReady !== portraitDissolveReady) {
+      set({ portraitDissolveReady });
     }
   },
 

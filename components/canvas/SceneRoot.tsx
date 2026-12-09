@@ -30,8 +30,8 @@ const DynamicHeroBlob = dynamic(
   () => import("@/components/canvas/HeroBlob").then((m) => m.HeroBlob),
   { ssr: false }
 );
-const DynamicPortraitHalftone = dynamic(
-  () => import("@/components/canvas/PortraitHalftone").then((m) => m.PortraitHalftone),
+const DynamicPortraitDissolve = dynamic(
+  () => import("@/components/canvas/PortraitDissolve").then((m) => m.PortraitDissolve),
   { ssr: false }
 );
 
@@ -69,8 +69,10 @@ export function SceneRoot() {
   const setWebglFailed = useSceneStore((s) => s.setWebglFailed);
   const setUseStaticFallback = useSceneStore((s) => s.setUseStaticFallback);
   const setCanvasReady = useSceneStore((s) => s.setCanvasReady);
+  const setPortraitDissolveReady = useSceneStore((s) => s.setPortraitDissolveReady);
 
   const [tabHidden, setTabHidden] = useState(false);
+  const [heroInView, setHeroInView] = useState(true);
   const cleanupContextListenersRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -82,6 +84,24 @@ export function SceneRoot() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
+
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const heroEl = document.getElementById("hero");
+    if (!heroEl) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setHeroInView(entry.isIntersecting);
+      },
+      { threshold: 0, rootMargin: "120px 0px" }
+    );
+    observer.observe(heroEl);
+    return () => {
+      observer.disconnect();
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (gpuProfile.ready && !gpuProfile.webglSupported) {
@@ -100,8 +120,9 @@ export function SceneRoot() {
   useEffect(() => {
     if (!shouldRenderCanvas) {
       setCanvasReady(false);
+      setPortraitDissolveReady(false);
     }
-  }, [shouldRenderCanvas, setCanvasReady]);
+  }, [shouldRenderCanvas, setCanvasReady, setPortraitDissolveReady]);
 
   useEffect(() => {
     const needsFallback =
@@ -177,8 +198,8 @@ export function SceneRoot() {
     };
   }, [isHomeRoute]);
 
-  const showHeroPortrait = isHomeRoute && activeSection === "hero" && isDesktop;
-  const mountHeroPortrait = isHomeRoute && isDesktop && (activeSection === "hero" || activeSection === "about");
+  const showHeroPortrait = isHomeRoute && heroInView && shouldRenderCanvas;
+  const mountHeroPortrait = isHomeRoute && (heroInView || activeSection === "hero" || activeSection === "about");
 
   const showAboutSphere = isHomeRoute && activeSection === "about";
   const mountAboutSphere = isHomeRoute && (activeSection === "about" || activeSection === "hero" || activeSection === "projects");
@@ -247,7 +268,7 @@ export function SceneRoot() {
           >
             <Canvas
               camera={{ position: [0, 0, isDesktop ? 5.05 : 6.75], fov: 42 }}
-              dpr={isDesktop ? [1, 2] : [1, 1.5]}
+              dpr={[1, 1.5]}
               frameloop={tabHidden ? "never" : "always"}
               gl={{
                 antialias: true,
@@ -262,6 +283,7 @@ export function SceneRoot() {
                   event.preventDefault();
                   setWebglFailed(true);
                   useSceneStore.getState().setCanvasReady(false);
+                  useSceneStore.getState().setPortraitDissolveReady(false);
                 };
                 const onRestored = () => {
                   setWebglFailed(false);
@@ -277,11 +299,15 @@ export function SceneRoot() {
             >
               <ResponsiveSceneCamera isDesktop={isDesktop} />
 
-              {/* T1/T2 — Hero Halftone Portrait synced to #hero-portrait-stage */}
+              {/* Hero GPU Point-Cloud Portrait Dissolve synced to #hero-portrait-stage */}
               {mountHeroPortrait && (
-                <DynamicPortraitHalftone
+                <DynamicPortraitDissolve
+                  tier={gpuProfile.tier}
+                  isMobile={!isDesktop}
+                  reducedMotion={reducedMotion}
                   viewportSelector="#hero-portrait-stage"
                   visible={showHeroPortrait}
+                  onReady={() => setPortraitDissolveReady(true)}
                 />
               )}
 
