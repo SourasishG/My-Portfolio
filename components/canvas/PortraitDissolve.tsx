@@ -262,7 +262,7 @@ export function PortraitDissolve({
       const normY = 0.5 - (rect.top - canvasRect.top + rect.height * 0.5) / ch;
       const worldX = normX * state.viewport.width;
       const stageWorldY = normY * state.viewport.height;
-      const wavePhaseAnchor = gridSpec.enableWave
+      const wavePhaseAnchor = gridSpec.enableWave && stageWorldY > 0.35
         ? THREE.MathUtils.smoothstep(smoothProgressRef.current, 0.48, 0.82)
         : 0;
       const desiredWaveWorldY = -state.viewport.height * 0.14;

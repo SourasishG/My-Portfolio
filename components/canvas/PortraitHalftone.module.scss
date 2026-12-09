@@ -41,8 +41,8 @@
 }
 
 :global([data-dissolve-active="false"]) .fallbackContainer {
-  opacity: calc(1 - var(--hero-static-scroll, 0) * 0.85);
-  transform: translate3d(0, calc(var(--hero-static-scroll, 0) * 26px), 0);
+  opacity: calc(1 - var(--hero-static-scroll, 0) * 0.94);
+  transform: translate3d(0, calc(var(--hero-static-scroll, 0) * 28px), 0);
   transition: opacity 0.15s linear, transform 0.15s linear;
 }
 
