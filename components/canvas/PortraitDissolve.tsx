@@ -46,6 +46,7 @@ function buildDissolveLatticeGeometry(cols: number, rows: number): THREE.BufferG
   const positions = new Float32Array(count * 3);
   const gridUvs = new Float32Array(count * 2);
   const seeds = new Float32Array(count * 3);
+  const isBgGrid = new Float32Array(count);
 
   let ptr = 0;
   let uvPtr = 0;
@@ -67,6 +68,7 @@ function buildDissolveLatticeGeometry(cols: number, rows: number): THREE.BufferG
       seeds[seedPtr++] = deterministicHash(idx * 3 + 1);
       seeds[seedPtr++] = deterministicHash(idx * 3 + 2);
       seeds[seedPtr++] = deterministicHash(idx * 3 + 3);
+      isBgGrid[idx] = col % 3 === 0 && row % 3 === 0 ? 1 : 0;
     }
   }
 
@@ -74,6 +76,7 @@ function buildDissolveLatticeGeometry(cols: number, rows: number): THREE.BufferG
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute("aGridUv", new THREE.BufferAttribute(gridUvs, 2));
   geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 3));
+  geometry.setAttribute("aIsBgGrid", new THREE.BufferAttribute(isBgGrid, 1));
   // Large bounding sphere prevents frustum culling when particles burst beyond rest plane
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 6.0);
   return geometry;
@@ -254,11 +257,17 @@ export function PortraitDissolve({
         return;
       }
 
-      // Track hero compass anchor relative to actual WebGL canvas dimensions (works in both fixed Hero & boxed /lab)
+      // Track hero compass anchor while smoothly stabilizing the late wave field inside lower Hero viewport
       const normX = (rect.left - canvasRect.left + rect.width * 0.5) / cw - 0.5;
       const normY = 0.5 - (rect.top - canvasRect.top + rect.height * 0.5) / ch;
       const worldX = normX * state.viewport.width;
-      const worldY = normY * state.viewport.height;
+      const stageWorldY = normY * state.viewport.height;
+      const wavePhaseAnchor = gridSpec.enableWave
+        ? THREE.MathUtils.smoothstep(smoothProgressRef.current, 0.48, 0.82)
+        : 0;
+      const desiredWaveWorldY = -state.viewport.height * 0.14;
+      const worldY = THREE.MathUtils.lerp(stageWorldY, desiredWaveWorldY, wavePhaseAnchor);
+
       const worldW = (rect.width / cw) * state.viewport.width;
       const worldH = (rect.height / ch) * state.viewport.height;
       currentFitScale = Math.min(worldW, worldH);

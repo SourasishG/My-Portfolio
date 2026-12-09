@@ -12,6 +12,7 @@ varying float vWaveMix;
 varying float vPointerFocus;
 varying float vEdgeRim;
 varying float vGlobalFade;
+varying float vBgDot;
 
 void main() {
   // Soft anti-aliased circular dot mask per point sprite
@@ -21,6 +22,13 @@ void main() {
     discard;
   }
   float softDisc = 1.0 - smoothstep(0.22, 0.5, dist);
+
+  if (vBgDot > 0.5) {
+    float bgAlpha = 0.24 * softDisc * vGlobalFade;
+    if (bgAlpha <= 0.004) discard;
+    gl_FragColor = vec4(uBoneWhite * 0.78, bgAlpha);
+    return;
+  }
 
   // Subtle luminance contrast at rest so dark hair/jacket stay deep & face features stay crisp
   float tonalLum = smoothstep(0.03, 0.92, vLum);

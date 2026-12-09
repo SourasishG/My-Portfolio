@@ -34,14 +34,10 @@
   transition: opacity 0.35s ease;
 }
 
-:global([data-dissolve-active="true"]) .fallbackImage {
+:global([data-dissolve-active="true"]) .fallbackContainer {
   opacity: 0;
   pointer-events: none;
-}
-
-:global([data-dissolve-active="true"]) .fallbackContainer {
-  opacity: var(--dial-scroll-fade, 1);
-  transition: opacity 0.15s linear;
+  transition: opacity 0.28s ease;
 }
 
 :global([data-dissolve-active="false"]) .fallbackContainer {
