@@ -357,6 +357,11 @@
   }
 }
 
+.dialLabelN .dialSep,
+.dialLabelS .dialSep {
+  display: inline;
+}
+
 .dialLabelN {
   top: -20px;
   left: 50%;
