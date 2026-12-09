@@ -1081,3 +1081,36 @@ All star properties live in flat pre-allocated typed arrays (`Float32Array` / `U
    **A:** On a `720 px` or `900 px` height laptop, `31vh` is `223–279 px`, which caps the outer dial even though `1440 px` horizontal space easily accommodates a `514 px` dial (`319 px` inner portrait). Using a viewport-width `clamp()` lets the visual centerpiece hold its scale cleanly while letting sections flow naturally down the page (`min-height: 100dvh`).
 2. **Q:** *How do you synchronize a CSS background dot grid on a static `next/image` fallback with a desktop Three.js `ShaderMaterial` so the transition feels seamless?*  
    **A:** Render the background radial gradient and dot grid at `z-index: 0` strictly behind the transparent portrait cutout (`z-index: 1`) in DOM fallback, and compute the exact same circular mask, `Y` shoulder framing offset (`+3%`), and background dot pattern over `(1.0 - tex.a)` in the GLSL fragment shader before compositing the clean foreground silhouette on top.
+
+---
+
+## Module 34 — Hero Scroll-Driven GPU Point-Cloud Dissolve (`PortraitDissolve.tsx`, `portraitDissolve.vert.glsl`, `portraitDissolve.frag.glsl`)
+
+### 1. What a Point Cloud Is
+- Instead of rendering a flat photographic texture onto a quad, a **point cloud (`THREE.Points`)** treats the portrait as a 2D regular lattice of discrete GPU vertices (`94 × 112` High, `68 × 82` Mid, `48 × 56` Mobile) rendered in a **single draw call**.
+- Each vertex samples three derived textures (`portrait-luminance.webp`, `portrait-alpha.webp`, `portrait-weight.webp`) directly on the GPU. Points outside the silhouette alpha are discarded (`gl_PointSize = 0.0`), every 3rd background slot inside the circle renders a subtle geometric dot grid at rest, and bright facial luminance produces larger crisp circular dots that weave the intact portrait.
+
+### 2. What Each Uniform Controls
+- **`uProgress` (`0.00 -> 1.00`, smoothed via `THREE.MathUtils.damp`):** Master timeline uniform tied to Hero scroll progress. Drives intact halftone (`0.00–0.12`), progressive shoulder-to-face breakup (`0.12–0.55`), wave drift (`0.55–0.85`), and out-fade (`0.85–1.00`).
+- **`uTime`:** Elapsed frame time (paused when Hero leaves view via `IntersectionObserver` or when tab is hidden via `visibilitychange`) that gently breathes resting points, advances 3D simplex drift, and animates horizontal sine ripples in the wave ribbon.
+- **`uPointer` (`vec2`, desktop fine pointers only):** Normalized local cursor coordinates inside `#hero-portrait-stage`. Produces a small localized push (~`3–4 px`) and subtle clarity focus under the cursor while resting or early dissolving (`0` cost on touch devices).
+
+### 3. Plain-Language Noise, Shear & Wave Math
+- **Ordered Weight + Curl Turbulence:** Sampling `portrait-weight.webp` sets each particle's release delay so outer shoulders & hair (`weight ~ 0`) disperse early into warm copper/ember tones (`#FF8A57`/`#FF5B1F`), while central facial features (`weight ~ 1`) hold white clarity (`#F4F2EE`) before glowing white and unlocking last. 3D Simplex noise (`snoise`) moves each freed point along organic swirling arcs rather than rigid radial vectors.
+- **Sideways Shear / Vertical-Axis Twist:** Rotating dissolved `(x, z)` coordinates around the vertical Y axis and adding a height-dependent X offset smears upper and lower layers diagonally across the canvas as they separate.
+- **Wave Field Transition:** Past `0.52`, points smoothly `mix()` from swirled 3D space toward widened `sin`/`cos` horizontal ribbon rows lower in the Hero viewport (behind buttons/horizon) with `THREE.AdditiveBlending` and `depthWrite: false`, then attenuate cleanly to zero opacity before `#about` arrives.
+
+### 4. Why It Runs in a Shader Instead of JavaScript
+- Transforming ~`10,500` vertices with 3D noise, trigonometric rotation, and sine waves inside JavaScript loops every `16 ms` (or `7 ms` on `144 Hz` screens) saturates the CPU main thread, triggers garbage collection, and balloons TBT. Moving the entire vertex math to GLSL keeps CPU work per frame at ~`0 ms` (passing just scalar uniforms once per frame -> `142` FPS, `0` long tasks) and allocates vertex buffers only once on mount.
+
+### 5. How Scrubbing & Reversibility Work
+- `Hero.tsx` creates one GSAP `ScrollTrigger` (`scrub: true`, `top top -> bottom top`) that writes Hero scroll ratio directly into `useSceneStore.getState().setHeroMorph(progress)` without triggering React `setState`.
+- Inside `useFrame`, `PortraitDissolve` dampens `smoothProgressRef` toward `storeState.heroMorph` using frame-rate-independent `THREE.MathUtils.damp(..., 10, delta)`. Because vertex displacement is a **pure deterministic function** of `uProgress`, `aGridUv`, and `aSeed`, scrolling rapidly downward or all the way back up immediately reassembles every dot to its exact portrait position with zero popping.
+
+### Interview Questions & Model Answers
+1. **Q:** *Why did we pass `aSeed` and `aGridUv` as static vertex buffer attributes and compute dissolve positions on the GPU instead of updating a `Float32Array` position buffer on CPU each frame?*  
+   **A:** Uploading thousands of mutated `Float32Array` vertices over the CPU-to-GPU bus (`needsUpdate = true`) every frame wastes CPU cycles and PCIe/memory bandwidth. Computing noise, Y-axis twist, and wave interpolation inside the vertex shader lets ~10k particles animate in one draw call while CPU only updates tiny scalar uniforms (`uProgress`, `uTime`, `uPointer`).
+2. **Q:** *How do you preserve Lighthouse Mobile scores and fast LCP when adding an interactive WebGL particle portrait to a Hero section?*  
+   **A:** Render the fast semantic `next/image` (`priority`, static blur placeholder) inside the DOM as the initial LCP element, code-split WebGL via `next/dynamic(..., { ssr: false })`, gate mobile `< 1024 px` `<Canvas>` initialization behind actual user scroll/touch (zero idle WebGL load on automated checks), cap DPR at `1.5`, crossfade visually once WebGL uploads, and keep `0 KB` added to initial hydration bundles.
+3. **Q:** *What happens if you use pure CSS linear RGB `#FF5B1F` directly in a Three.js custom `ShaderMaterial` with `AdditiveBlending`?*  
+   **A:** Three.js `new THREE.Color("#FF5B1F")` converts sRGB hex values into linear RGB (`~1.0, 0.105, 0.014`). Custom shaders writing raw linear values without post-processing tone mapping or sRGB gamma boost look overly saturated red against dark black; calibrating copper/ember RGB balance (`#FF8A57` -> `#FF5B1F`) restores true warm amber-copper luminosity on additive dark frames.
