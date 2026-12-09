@@ -100,8 +100,11 @@ export function PortraitDissolve({
   const readySignaledRef = useRef(false);
   const onReadyRef = useRef(onReady);
   const onDisposeRef = useRef(onDispose);
-  onReadyRef.current = onReady;
-  onDisposeRef.current = onDispose;
+
+  useEffect(() => {
+    onReadyRef.current = onReady;
+    onDisposeRef.current = onDispose;
+  }, [onReady, onDispose]);
 
   const glPixelRatio = useThree((state) => state.gl.getPixelRatio());
   const glDomElement = useThree((state) => state.gl.domElement);
