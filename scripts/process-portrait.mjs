@@ -3,6 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 
 const ROOT = process.cwd();
+const SRC_MAIN = path.join(ROOT, "assets", "source-portraits", "portrait-main.jpg");
 const SRC_CUTOUT = path.join(ROOT, "assets", "source-portraits", "portrait-cutout.png");
 const OUT_DIR = path.join(ROOT, "public", "images", "profile");
 
@@ -10,30 +11,30 @@ const OUT_DIR = path.join(ROOT, "public", "images", "profile");
  * Natural, non-destructive studio portrait processor for Sourasish Ghosh's
  * Hero compass portrait (`SIGNAL` portfolio).
  *
- * Strictly read-only on `/assets/source-portraits/portrait-cutout.png` (kept
- * untouched outside `/public`). Strips slate-blue backdrop fringe across the
- * outer hair & lapel boundary by anchoring border spill removal to deeper
- * interior non-skin foreground pixels (6-11 px inside silhouette), protects
- * skin tones (warm R-B channels stay untouched), applies subtle tone/clarity,
- * exports AVIF + WebP (< 150 KB each), and refreshes matching GPU dissolve maps.
+ * Reads the untouched studio source (`/assets/source-portraits/portrait-main.jpg`)
+ * alongside its cutout alpha mask (`/assets/source-portraits/portrait-cutout.png`).
+ * Uses local background estimation from empty studio sky pixels plus foreground
+ * colour decontamination along the outer border so wispy blue-slate background haze
+ * disappears completely on dark `#07080A` / `#000000` without biting into ears,
+ * glasses, or skin, and without AI upscaling or skin smoothing.
  */
 function clampByte(n) {
   return n < 0 ? 0 : n > 255 ? 255 : Math.round(n);
 }
 
-/**
- * Computes Manhattan/Euclidean border distance (up to maxDist px) from any
- * near-transparent background pixel (alpha < 128), then removes cool slate
- * background halo along dark hair/suit edges without eroding ears/skin/glasses.
- */
-function cleanPortraitMatte(raw, width, height) {
-  const out = Buffer.from(raw);
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function cleanPortraitMatteWithMaster(origRaw, cutRaw, width, height) {
+  const out = Buffer.from(cutRaw);
   const pxCount = width * height;
   const distField = new Float32Array(pxCount).fill(99);
 
-  // Pass 1: Seed 0 distance on transparent pixels; propagate chamfer distances
+  // Seed distance 0 outside rough cutout
   for (let i = 0; i < pxCount; i++) {
-    if (raw[i * 4 + 3] < 128) distField[i] = 0;
+    if (cutRaw[i * 4 + 3] < 40) distField[i] = 0;
   }
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -60,78 +61,157 @@ function cleanPortraitMatte(raw, width, height) {
     }
   }
 
-  // Pass 2: Strip backdrop blue-grey spill along outer ~6.5 px silhouette edge
-  const searchRadius = 11;
+  // Refine border pixels up to ~11 px inside silhouette
+  const bgSearch = 14;
+  const fgSearch = 12;
+
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
-      const p = i * 4;
-      const a = raw[p + 3];
+      const p4 = i * 4;
+      const p3 = i * 3;
+      const cutA = cutRaw[p4 + 3];
       const dist = distField[i];
-      if (a === 0 || dist > 6.8) continue;
 
-      const r = raw[p];
-      const g = raw[p + 1];
-      const b = raw[p + 2];
+      if (cutA === 0 || dist > 11.0) {
+        if (cutA > 0 && dist > 11.0) {
+          // Restore un-premultiplied master RGB cleanly inside opaque interior
+          out[p4] = origRaw[p3];
+          out[p4 + 1] = origRaw[p3 + 1];
+          out[p4 + 2] = origRaw[p3 + 2];
+          out[p4 + 3] = cutA;
+        }
+        continue;
+      }
 
-      // Warm skin check (cheeks, ears, neck): R noticeably higher than B -> preserve natural skin color
-      const isWarmSkin = r - b > 16 && r > 68;
-      if (isWarmSkin && a >= 180) continue;
+      const origR = origRaw[p3];
+      const origG = origRaw[p3 + 1];
+      const origB = origRaw[p3 + 2];
 
-      // Sample true deep interior pixels (dist >= 5.5 px, alpha >= 248) within radius
-      let sumR = 0;
-      let sumG = 0;
-      let sumB = 0;
-      let sumW = 0;
+      // Protect warm skin tones (ears, cheekbones, neck) from matte tightening
+      const isWarmSkin = origR - origB > 12 && origR > 60;
+      if (isWarmSkin && cutA >= 160) {
+        out[p4] = origR;
+        out[p4 + 1] = origG;
+        out[p4 + 2] = origB;
+        out[p4 + 3] = cutA;
+        continue;
+      }
 
-      for (let dy = -searchRadius; dy <= searchRadius; dy += 2) {
+      // Estimate pure local studio backdrop color from nearby cutA === 0 pixels in origRaw
+      let bgR = 96;
+      let bgG = 110;
+      let bgB = 124;
+      let bgW = 0;
+      let sBgR = 0;
+      let sBgG = 0;
+      let sBgB = 0;
+
+      for (let dy = -bgSearch; dy <= bgSearch; dy += 3) {
         const ny = y + dy;
         if (ny < 0 || ny >= height) continue;
-        for (let dx = -searchRadius; dx <= searchRadius; dx += 2) {
+        for (let dx = -bgSearch; dx <= bgSearch; dx += 3) {
           const nx = x + dx;
           if (nx < 0 || nx >= width) continue;
           const nIdx = ny * width + nx;
-          if (distField[nIdx] < 5.5) continue;
-          const np = nIdx * 4;
-          if (raw[np + 3] < 248) continue;
-
+          if (cutRaw[nIdx * 4 + 3] !== 0) continue;
           const d2 = dx * dx + dy * dy;
-          if (d2 === 0 || d2 > searchRadius * searchRadius) continue;
+          if (d2 === 0 || d2 > bgSearch * bgSearch) continue;
+          const np3 = nIdx * 3;
+          const w = 1 / (d2 + 9);
+          sBgR += origRaw[np3] * w;
+          sBgG += origRaw[np3 + 1] * w;
+          sBgB += origRaw[np3 + 2] * w;
+          bgW += w;
+        }
+      }
+      if (bgW > 0) {
+        bgR = sBgR / bgW;
+        bgG = sBgG / bgW;
+        bgB = sBgB / bgW;
+      }
+
+      // Distance of this master pixel from the surrounding studio backdrop
+      const deltaBg = Math.hypot(origR - bgR, origG - bgG, origB - bgB);
+      const blueCast = origB - origR;
+
+      // Estimate true opaque foreground color slightly deeper inside non-sky silhouette
+      let fgR = origR;
+      let fgG = origG;
+      let fgB = origB;
+      let fgW = 0;
+      let sFgR = 0;
+      let sFgG = 0;
+      let sFgB = 0;
+
+      for (let dy = -fgSearch; dy <= fgSearch; dy += 2) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -fgSearch; dx <= fgSearch; dx += 2) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
+          const nIdx = ny * width + nx;
+          if (distField[nIdx] < 6.0 || cutRaw[nIdx * 4 + 3] < 245) continue;
+          const np3 = nIdx * 3;
+          const nr = origRaw[np3];
+          const ng = origRaw[np3 + 1];
+          const nb = origRaw[np3 + 2];
+          if (Math.hypot(nr - bgR, ng - bgG, nb - bgB) < 28) continue;
+          const d2 = dx * dx + dy * dy;
           const w = 1 / (d2 + 4);
-          sumR += raw[np] * w;
-          sumG += raw[np + 1] * w;
-          sumB += raw[np + 2] * w;
-          sumW += w;
+          sFgR += nr * w;
+          sFgG += ng * w;
+          sFgB += nb * w;
+          fgW += w;
         }
       }
-
-      if (sumW > 0) {
-        const fgR = sumR / sumW;
-        const fgG = sumG / sumW;
-        const fgB = sumB / sumW;
-        const fgLum = (fgR + fgG + fgB) / 3;
-        const curLum = (r + g + b) / 3;
-
-        // Strongest spill replacement where backdrop blue-grey lightened hair/suit edges
-        const isCoolSpill = b >= r - 2 || curLum > fgLum + 8;
-        if (!isWarmSkin && (isCoolSpill || a < 245)) {
-          const boundaryFactor = Math.max(0, Math.min(1, (6.5 - dist) / 5.5));
-          const mixAmt = a < 220 ? Math.max(boundaryFactor, 0.85) : boundaryFactor * 0.92;
-          out[p] = clampByte(r * (1 - mixAmt) + fgR * mixAmt);
-          out[p + 1] = clampByte(g * (1 - mixAmt) + fgG * mixAmt);
-          out[p + 2] = clampByte(b * (1 - mixAmt) + fgB * mixAmt);
-        }
+      if (fgW > 0) {
+        fgR = sFgR / fgW;
+        fgG = sFgG / fgW;
+        fgB = sFgB / fgW;
       }
 
-      // Gently tighten wispy transparent halo tails (< 2 px from edge) while keeping soft AA curls
-      if (!isWarmSkin && dist < 2.2) {
-        const edgeScale = dist < 0.75 ? 0.35 : Math.min(1, (dist - 0.3) / 1.9);
-        let na = (a / 255) * (0.45 + 0.55 * edgeScale);
-        if (a < 36) na *= Math.max(0, (a - 14) / 22);
-        out[p + 3] = clampByte(na * 255);
-      } else if (a < 28) {
-        out[p + 3] = 0;
+      // Remove sky feather pixels (dist <= 9 where master RGB still matches studio blue sky)
+      let refinedA = cutA / 255;
+      if (!isWarmSkin && dist < 9.5) {
+        // Sky haze shows low distance from backdrop & cool blue tint (B - R >= 6)
+        const skyLikelihood =
+          (1 - smoothstep(14, 46, deltaBg)) * smoothstep(3, 12, blueCast);
+        const keepFactor = 1 - skyLikelihood;
+        // Also taper extreme outer sub-pixel feathering near the jacket/hair contour
+        const rimTaper = dist < 2.2 ? smoothstep(0.0, 2.2, dist) * 0.45 + 0.55 : 1.0;
+        refinedA *= keepFactor * rimTaper;
       }
+
+      if (refinedA <= 0.015) {
+        out[p4] = 0;
+        out[p4 + 1] = 0;
+        out[p4 + 2] = 0;
+        out[p4 + 3] = 0;
+        continue;
+      }
+
+      // Colour decontaminate: push border RGB from sky-contaminated value toward true interior hair/blazer
+      if (!isWarmSkin && (refinedA < 0.96 || blueCast > 5 || dist < 4.5)) {
+        const invFgMix = smoothstep(0.98, 0.2, refinedA) * 0.72 + (dist < 4.0 ? (4.0 - dist) / 4.0 * 0.45 : 0);
+        const mixAmt = Math.min(0.96, invFgMix);
+        // Un-mix linear background residual as fallback when foreground sample is warm/lighter
+        const unmixedR = clampByte((origR - (1 - refinedA) * bgR) / Math.max(0.28, refinedA));
+        const unmixedG = clampByte((origG - (1 - refinedA) * bgG) / Math.max(0.28, refinedA));
+        const unmixedB = clampByte((origB - (1 - refinedA) * bgB) / Math.max(0.28, refinedA));
+        const targetR = Math.min(unmixedR, fgR + 8);
+        const targetG = Math.min(unmixedG, fgG + 8);
+        const targetB = Math.min(unmixedB, fgB + 8);
+
+        out[p4] = clampByte(origR * (1 - mixAmt) + targetR * mixAmt);
+        out[p4 + 1] = clampByte(origG * (1 - mixAmt) + targetG * mixAmt);
+        out[p4 + 2] = clampByte(origB * (1 - mixAmt) + targetB * mixAmt);
+      } else {
+        out[p4] = origR;
+        out[p4 + 1] = origG;
+        out[p4 + 2] = origB;
+      }
+      out[p4 + 3] = clampByte(refinedA * 255);
     }
   }
 
@@ -139,9 +219,8 @@ function cleanPortraitMatte(raw, width, height) {
 }
 
 /**
- * Gentle photographic curve + masked interior clarity:
- * slight midtone/shadow lift for clear dark blazer lapels while preserving true
- * South Asian skin warmth and protecting alpha border edges against sharpen rings.
+ * Gentle non-destructive studio tone + interior optical clarity:
+ * slight shadow lift for suit lapels & beard without skin smoothing or hue shift.
  */
 function applyToneAndMaskedClarity(matted, sharpenedRgb, distField, width, height) {
   const out = Buffer.from(matted);
@@ -158,8 +237,7 @@ function applyToneAndMaskedClarity(matted, sharpenedRgb, distField, width, heigh
     const p = i * 4;
     if (out[p + 3] === 0) continue;
 
-    // Blend subtle unsharp clarity ONLY well inside silhouette (>= 4.5 px from edge)
-    const interiorMask = Math.max(0, Math.min(1, (distField[i] - 3.5) / 3.0));
+    const interiorMask = smoothstep(4.5, 8.0, distField[i]);
     const r = out[p] * (1 - interiorMask) + sharpenedRgb[i * 3] * interiorMask;
     const g = out[p + 1] * (1 - interiorMask) + sharpenedRgb[i * 3 + 1] * interiorMask;
     const b = out[p + 2] * (1 - interiorMask) + sharpenedRgb[i * 3 + 2] * interiorMask;
@@ -218,21 +296,26 @@ async function generateWeightMap(alphaRaw, width, height) {
 }
 
 async function main() {
-  if (!fs.existsSync(SRC_CUTOUT)) {
-    throw new Error(`Missing untouched colour source: ${SRC_CUTOUT}`);
+  if (!fs.existsSync(SRC_MAIN) || !fs.existsSync(SRC_CUTOUT)) {
+    throw new Error(`Missing colour source masters in assets/source-portraits/`);
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  const { data: srcRaw, info } = await sharp(SRC_CUTOUT)
+  const { data: origRaw, info } = await sharp(SRC_MAIN)
+    .removeAlpha()
+    .toColourspace("srgb")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const { data: cutRaw } = await sharp(SRC_CUTOUT)
     .ensureAlpha()
     .toColourspace("srgb")
     .raw()
     .toBuffer({ resolveWithObject: true });
 
   const { width, height } = info;
-  const { buffer: matted, distField } = cleanPortraitMatte(srcRaw, width, height);
+  const { buffer: matted, distField } = cleanPortraitMatteWithMaster(origRaw, cutRaw, width, height);
 
-  // Produce optical clarity pass on flattened dark-ground RGB so alpha border never creates white sharpen halos
   const sharpenedRgb = await sharp(matted, { raw: { width, height, channels: 4 } })
     .flatten({ background: "#07080a" })
     .sharpen({ sigma: 0.6, m1: 0, m2: 1.15, x1: 2, y2: 5, y3: 5 })
@@ -246,26 +329,22 @@ async function main() {
     .png()
     .toBuffer();
 
-  const avifPath = path.join(OUT_DIR, "portrait-colour-1024.avif");
-  const webpPath = path.join(OUT_DIR, "portrait-colour-1024.webp");
-
   await sharp(cleanedBuffer)
     .toColourspace("srgb")
     .avif({ quality: 72, effort: 6 })
-    .toFile(avifPath);
+    .toFile(path.join(OUT_DIR, "portrait-colour-1024.avif"));
 
   await sharp(cleanedBuffer)
     .toColourspace("srgb")
     .webp({ quality: 86, alphaQuality: 96, preset: "photo" })
-    .toFile(webpPath);
+    .toFile(path.join(OUT_DIR, "portrait-colour-1024.webp"));
 
-  const diffusePath = path.join(OUT_DIR, "portrait-colour-diffuse.webp");
   await sharp(cleanedBuffer)
     .resize(768, 768, { fit: "cover" })
     .flatten({ background: "#07080a" })
     .toColourspace("srgb")
     .webp({ quality: 86, preset: "photo" })
-    .toFile(diffusePath);
+    .toFile(path.join(OUT_DIR, "portrait-colour-diffuse.webp"));
 
   const { data: alphaExtract, info: alphaInfo } = await sharp(cleanedBuffer)
     .resize(768, 768, { fit: "cover" })
