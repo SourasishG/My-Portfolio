@@ -298,8 +298,8 @@ export function PortraitDissolve({
     u.uBaseCamZ.value = Math.max(1.5, state.camera.position.z);
     u.uPixelRatio.value = cappedDpr;
     u.uPointSizeBase.value = gridSpec.basePointScale;
-    u.uWaveSpreadX.value = viewportSelector ? 2.85 : 2.35;
-    u.uWaveSpreadY.value = 0.72;
+    u.uWaveSpreadX.value = viewportSelector ? 3.15 : 2.65;
+    u.uWaveSpreadY.value = 0.92;
     u.uEnableWave.value = gridSpec.enableWave ? 1.0 : 0.0;
     u.uCurlScale.value = labCurlScale;
     u.uShearAmp.value = labShearAmp;

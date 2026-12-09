@@ -33,9 +33,11 @@ void main() {
 
   // Dissolving energy curve:
   // - Central face cluster stays additive bright white while breaking late (0.20-0.65)
-  // - Outer shoulders, hair, and wide wave ribbons transition warm copper/ember
+  // - Outer shoulders, hair, and wave ribbons glow warm copper/amber ember (never dark crimson)
   float outerTravel = clamp(vTravel * (1.35 - 0.65 * vCoreWeight), 0.0, 1.0);
-  vec3 emberTone = mix(uEmberBright, uEmber, smoothstep(0.25, 0.95, outerTravel));
+  vec3 copperTint = mix(vec3(1.0, 0.62, 0.36), uEmberBright * 1.25 + vec3(0.0, 0.14, 0.04), 0.65);
+  vec3 deepEmber = mix(uEmberBright, uEmber, 0.45) + vec3(0.0, 0.12, 0.02);
+  vec3 emberTone = mix(copperTint, deepEmber, smoothstep(0.25, 0.95, outerTravel));
 
   // Add subtle luminous white bloom specifically to center face cluster mid-dissolve
   float centerClusterGlow =
@@ -45,17 +47,18 @@ void main() {
   vec3 dissolvingColor = mix(restColor, emberTone, smoothstep(0.12, 0.72, outerTravel));
   dissolvingColor = mix(dissolvingColor, uBoneWhite * 1.15, centerClusterGlow * 0.78);
 
-  // Wave field settles cleanly to calm warm copper lines
-  vec3 waveColor = mix(uEmberBright, uEmber, 0.62);
+  // Wave field settles cleanly to luminous warm copper lines
+  vec3 waveColor = mix(vec3(1.0, 0.60, 0.32), copperTint, 0.6);
   vec3 finalColor = mix(dissolvingColor, waveColor, vWaveMix);
 
   // Alpha budget:
-  // - Rest: clean halftone dot density scaled smoothly by luminance (avoids flat additive washout)
+  // - Rest: clean halftone dot density scaled smoothly by luminance + subtle focus boost near pointer
   // - Mid-dissolve: brighter energetic specks (strong white center + warm copper halo)
-  // - Wave field: delicate low-opacity drifting wave dots -> fades to 0 before #about
+  // - Wave field: delicate visible copper wave lines -> fades cleanly to 0 before #about
   float restAlpha = mix(0.14, 0.88, pow(tonalLum, 0.82)) * vAlphaMask;
-  float dissolveAlpha = mix(restAlpha, 0.78 * (0.45 + 0.55 * tonalLum) + centerClusterGlow * 0.32, smoothstep(0.08, 0.55, vTravel));
-  float waveAlpha = 0.26 * (0.4 + 0.6 * tonalLum);
+  restAlpha = mix(restAlpha, min(0.95, restAlpha * 1.24), vPointerFocus * 0.7);
+  float dissolveAlpha = mix(restAlpha, 0.82 * (0.45 + 0.55 * tonalLum) + centerClusterGlow * 0.32, smoothstep(0.08, 0.55, vTravel));
+  float waveAlpha = 0.38 * (0.45 + 0.55 * tonalLum);
   float finalAlpha = mix(dissolveAlpha, waveAlpha, vWaveMix) * softDisc * vGlobalFade;
 
   if (finalAlpha <= 0.004) {

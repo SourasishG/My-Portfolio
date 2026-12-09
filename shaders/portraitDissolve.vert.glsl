@@ -123,7 +123,7 @@ void main() {
 
   float localBreak = smoothstep(delay, delay + breakWidth, uProgress);
   float waveMix = uEnableWave > 0.5
-    ? smoothstep(uPhaseDissolveEnd, uPhaseWaveEnd, uProgress)
+    ? smoothstep(0.52, 0.80, uProgress)
     : 0.0;
   float endFade = 1.0 - smoothstep(
     uEnableWave > 0.5 ? uPhaseWaveEnd : 0.58,
@@ -145,14 +145,14 @@ void main() {
   float idleWeight = 1.0 - waveMix;
   pos.xy *= 1.0 + sin(uTime * 0.8 + aGridUv.y * 2.5) * 0.003 * idleWeight;
 
-  // Subtle fine-pointer push + optical dot density accent (intact or mid-dissolve only)
+  // Subtle fine-pointer reaction: gentle 3-4 px ripple + denser clarity boost (never punching a hole)
   float pointerGate = smoothstep(0.01, 0.06, length(uPointer)) * (1.0 - waveMix);
   vec2 deltaPointer = pos.xy - uPointer;
   float distPointer = length(deltaPointer);
-  float pushInfluence = (1.0 - smoothstep(0.02, 0.24, distPointer)) * uPointerStrength * pointerGate;
+  float pushInfluence = (1.0 - smoothstep(0.0, 0.17, distPointer)) * uPointerStrength * pointerGate;
   vec2 pushDir = normalize(deltaPointer + vec2(0.0001, 0.0001));
-  pos.xy += pushDir * pushInfluence * 0.036;
-  pos.z += pushInfluence * 0.045;
+  pos.xy += pushDir * pushInfluence * 0.011;
+  pos.z += pushInfluence * 0.028;
 
   // Curl-like 3D turbulent noise drift vector during dissolve
   float tFlow = uTime * 0.16;
@@ -160,36 +160,34 @@ void main() {
   float nY = snoise(vec3(pos.yx * uCurlScale + vec2(17.3, -tFlow), aSeed.z * 1.4));
   float nZ = snoise(vec3(pos.xy * (uCurlScale * 0.85) + vec2(31.7, tFlow * 0.6), aSeed.x * 2.0));
   vec3 swirlOffset = vec3(
-    nX * 0.42 + (aGridUv.x - 0.5) * 0.22 + (aSeed.y - 0.5) * 0.14,
-    nY * 0.36 - 0.22 * localBreak + (aSeed.z - 0.5) * 0.12,
-    nZ * 0.46 + (weight - 0.5) * 0.12
+    nX * 0.44 + (aGridUv.x - 0.5) * 0.24 + (aSeed.y - 0.5) * 0.14,
+    nY * 0.36 - 0.24 * localBreak + (aSeed.z - 0.5) * 0.12,
+    nZ * 0.48 + (weight - 0.5) * 0.14
   );
 
   vec3 dissolvedPos = pos + swirlOffset * localBreak;
 
-  // Shear / twist rotation around vertical Y axis proportional to dissolve and height (head smears sideways)
-  float twistAngle =
-    localBreak *
-    uShearAmp *
-    (0.45 + 0.85 * aGridUv.y + 0.28 * sin(aGridUv.y * 3.14159 + uProgress * 2.2));
+  // Shear + vertical-axis twist so the portrait smears diagonally/sideways while dissolving
+  float shearProfile = (aGridUv.y - 0.36) * 0.36 + 0.16 * sin(aGridUv.y * 4.5 + uProgress * 2.6);
+  float twistAngle = localBreak * uShearAmp * (0.45 + 0.85 * aGridUv.y);
   float cosA = cos(twistAngle);
   float sinA = sin(twistAngle);
   vec3 shearedPos = vec3(
-    dissolvedPos.x * cosA - dissolvedPos.z * sinA + localBreak * sin(aGridUv.y * 2.8) * 0.14,
-    dissolvedPos.y,
+    dissolvedPos.x * cosA - dissolvedPos.z * sinA + localBreak * uShearAmp * shearProfile,
+    dissolvedPos.y + localBreak * 0.06 * sin(aGridUv.x * 4.2 + uProgress * 2.0),
     dissolvedPos.x * sinA + dissolvedPos.z * cosA
   );
 
-  // Wave field target (0.55 - 0.85 -> 1.00): dots settle downward & flatten in Z into wavy ribbon rows
+  // Wave field target (0.52 - 0.85 -> 1.00): crisp sinusoidal ribbon lattice drifting downward & flat in Z
   float waveX = (aGridUv.x - 0.5) * uWaveSpreadX;
-  float waveBaseY = -0.34 + (aGridUv.y - 0.5) * uWaveSpreadY;
+  float waveBaseY = -0.32 + (aGridUv.y - 0.5) * uWaveSpreadY;
   float ripple =
-    sin(waveX * 3.6 + uTime * 1.15) * 0.085 +
-    cos(waveX * 1.9 - aGridUv.y * 6.2 + uTime * 0.72) * 0.042;
+    sin(waveX * 3.1 + uTime * 1.1) * 0.095 +
+    cos(waveX * 1.65 - aGridUv.y * 5.2 + uTime * 0.72) * 0.048;
   vec3 wavePos = vec3(
     waveX,
     waveBaseY + ripple,
-    cos(waveX * 2.8 + uTime * 0.8) * 0.035
+    cos(waveX * 2.4 + uTime * 0.8) * 0.028
   );
 
   vec3 finalPos = mix(shearedPos, wavePos, waveMix);
@@ -199,11 +197,11 @@ void main() {
 
   // Point size choreography:
   // - Intact (localBreak=0): screen-pitch calibrated halftone discs form crisp tonal face without additive washout
-  // - Mid-dissolve: dots slightly swell as they break into 3D vortex, then taper into calm wave field
+  // - Mid-dissolve: dots slightly swell as they break into 3D vortex, then settle into fine crisp wave dots
   float lumSized = mix(0.42, 1.48, pow(lum, 0.72));
-  float breakPulse = 1.0 + 0.45 * sin(localBreak * 3.14159) * (1.0 - waveMix);
-  float waveScale = mix(1.0, 0.46, waveMix);
-  float cursorBoost = 1.0 + pushInfluence * 0.24;
+  float breakPulse = 1.0 + 0.42 * sin(localBreak * 3.14159) * (1.0 - waveMix);
+  float waveScale = mix(1.0, 0.52, waveMix);
+  float cursorBoost = 1.0 - pushInfluence * 0.14;
 
   // Perspective distance scaling relative to rest plane depth uBaseCamZ
   float perspectiveScale = clamp(uBaseCamZ / max(1.2, -mvPosition.z), 0.55, 2.2);
