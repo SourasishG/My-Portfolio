@@ -97,6 +97,7 @@ export function PortraitDissolve({
   const readySignaledRef = useRef(false);
 
   const glPixelRatio = useThree((state) => state.gl.getPixelRatio());
+  const glDomElement = useThree((state) => state.gl.domElement);
   const gridSpec = useMemo(() => getDissolveGridSpec(tier, isMobile), [tier, isMobile]);
 
   const geometry = useMemo(
@@ -233,27 +234,30 @@ export function PortraitDissolve({
       }
 
       const rect = el.getBoundingClientRect();
-      const vw = Math.max(1, window.innerWidth);
-      const vh = Math.max(1, window.innerHeight);
+      const canvasRect = glDomElement.getBoundingClientRect();
+      const cw = Math.max(1, canvasRect.width);
+      const ch = Math.max(1, canvasRect.height);
 
-      if (rect.width <= 0 || rect.height <= 0) {
+      if (rect.width <= 0 || rect.height <= 0 || cw <= 0 || ch <= 0) {
         points.visible = false;
         return;
       }
 
-      // Track hero compass anchor even as it scrolls upward, holding wave ribbon until 0.996 fade
-      const normX = (rect.left + rect.width * 0.5) / vw - 0.5;
-      const normY = 0.5 - (rect.top + rect.height * 0.5) / vh;
+      // Track hero compass anchor relative to actual WebGL canvas dimensions (works in both fixed Hero & boxed /lab)
+      const normX = (rect.left - canvasRect.left + rect.width * 0.5) / cw - 0.5;
+      const normY = 0.5 - (rect.top - canvasRect.top + rect.height * 0.5) / ch;
       const worldX = normX * state.viewport.width;
       const worldY = normY * state.viewport.height;
-      const worldW = (rect.width / vw) * state.viewport.width;
-      const worldH = (rect.height / vh) * state.viewport.height;
+      const worldW = (rect.width / cw) * state.viewport.width;
+      const worldH = (rect.height / ch) * state.viewport.height;
       currentFitScale = Math.min(worldW, worldH);
 
       points.position.set(worldX, worldY, 0);
       points.scale.setScalar(currentFitScale);
 
       if (gridSpec.enablePointer) {
+        const vw = Math.max(1, window.innerWidth);
+        const vh = Math.max(1, window.innerHeight);
         const mouseWindowX = (storeState.pointer.x * 0.5 + 0.5) * vw;
         const mouseWindowY = (1.0 - (storeState.pointer.y * 0.5 + 0.5)) * vh;
         pointerLocalX = (mouseWindowX - (rect.left + rect.width * 0.5)) / Math.max(1, rect.width);
