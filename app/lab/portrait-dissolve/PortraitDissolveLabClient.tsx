@@ -161,6 +161,7 @@ function PortraitDissolveLabInteractive() {
               tier={tier as GpuTierLevel}
               isMobile={tier === "low"}
               visible
+              allowRestVisible
               viewportSelector="#lab-compass-stage"
               labProgressOverride={autoPlay ? undefined : uProgress}
               labCurlScale={curlScale}

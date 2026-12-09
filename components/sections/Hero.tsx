@@ -65,7 +65,9 @@ export function Hero() {
         if (!stage) return;
         // Fade compass rings and labels slightly as particles scatter; restore cleanly on scroll up
         const dialFade = Math.max(0.16, 1 - Math.min(0.84, progress * 1.35));
+        const dissolveMix = Math.max(0, Math.min(1, (progress - 0.025) / 0.1));
         stage.style.setProperty("--dial-scroll-fade", dialFade.toFixed(3));
+        stage.style.setProperty("--portrait-dissolve-mix", dissolveMix.toFixed(3));
         stage.style.setProperty("--hero-static-scroll", Math.min(1, progress * 1.4).toFixed(3));
       };
 
@@ -151,35 +153,100 @@ export function Hero() {
     { scope: sectionRef, dependencies: [reducedMotion, motionEnabled, preloaderDone], revertOnUpdate: true }
   );
 
-  // High-frequency pointer tracking on the central rotary stage (rotary audio feedback only; north alignment stays vertical)
+  // High-frequency pointer tracking on the central rotary stage (parallax, specular, audio ticks; zero React setState per frame)
   useEffect(() => {
     const stageEl = rotaryStageRef.current;
-    if (!stageEl || reducedMotion) return;
+    if (!stageEl) return;
 
-    const handlePointerMove = (e: PointerEvent) => {
+    const resetParallaxVars = () => {
+      stageEl.style.setProperty("--px", "0");
+      stageEl.style.setProperty("--py", "0");
+      stageEl.style.setProperty("--spec-active", "0");
+    };
+
+    if (reducedMotion || !motionEnabled) {
+      resetParallaxVars();
+      return;
+    }
+
+    const isFinePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    let cachedCenterX = 0;
+    let cachedCenterY = 0;
+    let cachedWidth = 1;
+    let pendingEvent: { clientX: number; clientY: number; pointerType: string } | null = null;
+    let rafId: number | null = null;
+
+    const measureStage = () => {
       const rect = stageEl.getBoundingClientRect();
-      const centerX = rect.left + rect.width * 0.5;
-      const centerY = rect.top + rect.height * 0.5;
-      const dx = e.clientX - centerX;
-      const dy = e.clientY - centerY;
+      cachedWidth = Math.max(1, rect.width);
+      cachedCenterX = rect.left + rect.width * 0.5;
+      cachedCenterY = rect.top + rect.height * 0.5;
+    };
+    measureStage();
+
+    const applyPointerFrame = () => {
+      rafId = null;
+      const ev = pendingEvent;
+      if (!ev) return;
+      pendingEvent = null;
+
+      const dx = ev.clientX - cachedCenterX;
+      const dy = ev.clientY - cachedCenterY;
       const dist = Math.hypot(dx, dy);
-      if (dist > rect.width * 0.85) return;
 
-      let angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-      if (angle < 0) angle += 360;
+      if (dist <= cachedWidth * 0.85) {
+        let angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (angle < 0) angle += 360;
+        const sectorIdx = Math.floor(angle / 60);
+        if (sectorIdx !== lastSectorRef.current) {
+          lastSectorRef.current = sectorIdx;
+          playRotaryTick();
+        }
+      }
 
-      const sectorIdx = Math.floor(angle / 60);
-      if (sectorIdx !== lastSectorRef.current) {
-        lastSectorRef.current = sectorIdx;
-        playRotaryTick();
+      if (isFinePointer && ev.pointerType !== "touch") {
+        const vw = Math.max(1, window.innerWidth);
+        const vh = Math.max(1, window.innerHeight);
+        const normX = Math.max(-1, Math.min(1, dx / (vw * 0.45)));
+        const normY = Math.max(-1, Math.min(1, dy / (vh * 0.45)));
+        const specX = 50 + normX * 32;
+        const specY = 44 + normY * 32;
+        stageEl.style.setProperty("--px", normX.toFixed(3));
+        stageEl.style.setProperty("--py", normY.toFixed(3));
+        stageEl.style.setProperty("--spec-x", `${specX.toFixed(1)}%`);
+        stageEl.style.setProperty("--spec-y", `${specY.toFixed(1)}%`);
+        stageEl.style.setProperty("--spec-active", "1");
       }
     };
 
-    window.addEventListener("pointermove", handlePointerMove, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", handlePointerMove);
+    const handlePointerMove = (e: PointerEvent) => {
+      pendingEvent = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        pointerType: e.pointerType,
+      };
+      if (rafId === null) {
+        rafId = requestAnimationFrame(applyPointerFrame);
+      }
     };
-  }, [reducedMotion]);
+
+    const handlePointerLeave = () => {
+      pendingEvent = null;
+      resetParallaxVars();
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("scroll", measureStage, { passive: true });
+    window.addEventListener("resize", measureStage, { passive: true });
+    document.documentElement.addEventListener("mouseleave", handlePointerLeave);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("scroll", measureStage);
+      window.removeEventListener("resize", measureStage);
+      document.documentElement.removeEventListener("mouseleave", handlePointerLeave);
+    };
+  }, [reducedMotion, motionEnabled]);
 
   return (
     <section

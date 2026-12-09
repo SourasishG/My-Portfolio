@@ -1,3 +1,4 @@
+uniform sampler2D uColorMap;
 uniform sampler2D uLuminanceMap;
 uniform sampler2D uAlphaMap;
 uniform sampler2D uWeightMap;
@@ -24,6 +25,7 @@ attribute vec2 aGridUv;
 attribute vec3 aSeed;
 attribute float aIsBgGrid;
 
+varying vec3 vColor;
 varying float vLum;
 varying float vAlphaMask;
 varying float vTravel;
@@ -110,6 +112,7 @@ void main() {
       gl_PointSize = clamp(uDotPitchPx * 0.72 * uPixelRatio, 1.2, 4.5);
       vBgDot = 1.0;
       vGlobalFade = bgFade;
+      vColor = vec3(0.95);
       vLum = 0.0;
       vAlphaMask = 1.0;
       vTravel = 0.0;
@@ -126,6 +129,7 @@ void main() {
   }
   vBgDot = 0.0;
 
+  vec3 photoColor = texture2D(uColorMap, clampedUv).rgb;
   float lum = texture2D(uLuminanceMap, clampedUv).r;
   float weight = texture2D(uWeightMap, clampedUv).r;
 
@@ -228,6 +232,7 @@ void main() {
   float sizePx = uDotPitchPx * uPointSizeBase * lumSized * breakPulse * waveScale * cursorBoost * perspectiveScale * endFade;
   gl_PointSize = clamp(sizePx, 0.0, 26.0 * uPixelRatio);
 
+  vColor = photoColor;
   vLum = lum;
   vAlphaMask = activeMask;
   vTravel = localBreak;
