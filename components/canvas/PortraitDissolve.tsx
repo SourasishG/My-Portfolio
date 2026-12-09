@@ -30,6 +30,8 @@ export interface PortraitDissolveProps {
   onReady?: () => void;
   /** Fired on unmount so DOM fallback reappears cleanly */
   onDispose?: () => void;
+  /** Keep particles visible at uProgress = 0 (used in `/lab` inspection only; Hero shows crisp photo at rest) */
+  allowRestVisible?: boolean;
 }
 
 function deterministicHash(seed: number): number {
@@ -94,6 +96,7 @@ export function PortraitDissolve({
   standaloneScale = 2.75,
   onReady,
   onDispose,
+  allowRestVisible = false,
 }: PortraitDissolveProps) {
   const pointsRef = useRef<THREE.Points>(null);
   const materialRef = useRef<THREE.ShaderMaterial>(null);
@@ -118,9 +121,15 @@ export function PortraitDissolve({
     [gridSpec.cols, gridSpec.rows]
   );
 
-  // Load 3 compact derived textures lazily on client mount and dispose strictly on unmount
-  const { luminanceTexture, alphaTexture, weightTexture } = useMemo(() => {
+  // Load 4 compact derived textures lazily on client mount and dispose strictly on unmount
+  const { colorTexture, luminanceTexture, alphaTexture, weightTexture } = useMemo(() => {
     const loader = new THREE.TextureLoader();
+
+    const color = loader.load("/images/profile/portrait-colour-diffuse.webp");
+    color.minFilter = THREE.LinearMipmapLinearFilter;
+    color.magFilter = THREE.LinearFilter;
+    color.wrapS = THREE.ClampToEdgeWrapping;
+    color.wrapT = THREE.ClampToEdgeWrapping;
 
     const lum = loader.load("/images/profile/portrait-luminance.webp");
     lum.minFilter = THREE.LinearMipmapLinearFilter;
@@ -143,6 +152,7 @@ export function PortraitDissolve({
     weight.wrapT = THREE.ClampToEdgeWrapping;
 
     return {
+      colorTexture: color,
       luminanceTexture: lum,
       alphaTexture: alpha,
       weightTexture: weight,
@@ -158,19 +168,22 @@ export function PortraitDissolve({
   useEffect(() => {
     return () => {
       readySignaledRef.current = false;
+      colorTexture.dispose();
       luminanceTexture.dispose();
       alphaTexture.dispose();
       weightTexture.dispose();
       onDisposeRef.current?.();
     };
-  }, [luminanceTexture, alphaTexture, weightTexture]);
+  }, [colorTexture, luminanceTexture, alphaTexture, weightTexture]);
 
   const uniforms = useMemo(
     () => ({
+      uColorMap: { value: colorTexture },
       uLuminanceMap: { value: luminanceTexture },
       uAlphaMap: { value: alphaTexture },
       uWeightMap: { value: weightTexture },
       uProgress: { value: 0 },
+      uRestFadeIn: { value: allowRestVisible ? 1 : 0 },
       uTime: { value: 0 },
       uPointer: { value: new THREE.Vector2(0, 0) },
       uPointerStrength: { value: gridSpec.enablePointer ? 1.0 : 0.0 },
@@ -192,9 +205,11 @@ export function PortraitDissolve({
       uCyanRim: { value: new THREE.Color(PORTRAIT_DISSOLVE_PALETTE.cyanRim) },
     }),
     [
+      colorTexture,
       luminanceTexture,
       alphaTexture,
       weightTexture,
+      allowRestVisible,
       gridSpec.basePointScale,
       gridSpec.dprCap,
       gridSpec.enablePointer,
@@ -215,6 +230,18 @@ export function PortraitDissolve({
       return;
     }
 
+    // Signal readiness once all textures finish uploading, even before scrolling
+    if (
+      !readySignaledRef.current &&
+      colorTexture.image &&
+      luminanceTexture.image &&
+      alphaTexture.image &&
+      weightTexture.image
+    ) {
+      readySignaledRef.current = true;
+      onReadyRef.current?.();
+    }
+
     const clampedDelta = Math.min(delta, 0.05);
     const storeState = useSceneStore.getState();
     const targetProgress =
@@ -228,7 +255,14 @@ export function PortraitDissolve({
       clampedDelta
     );
 
-    if (smoothProgressRef.current >= 0.996 && targetProgress >= 0.996) {
+    const restFadeIn = allowRestVisible
+      ? 1.0
+      : THREE.MathUtils.smoothstep(smoothProgressRef.current, 0.015, 0.125);
+
+    if (
+      (!allowRestVisible && restFadeIn <= 0.002 && targetProgress <= 0.015) ||
+      (smoothProgressRef.current >= 0.996 && targetProgress >= 0.996)
+    ) {
       points.visible = false;
       return;
     }
@@ -312,6 +346,7 @@ export function PortraitDissolve({
     const u = mat.uniforms;
     u.uTime.value = (u.uTime.value as number) + clampedDelta;
     u.uProgress.value = smoothProgressRef.current;
+    u.uRestFadeIn.value = restFadeIn;
     (u.uPointer.value as THREE.Vector2).copy(smoothPointerRef.current);
     u.uPointerStrength.value = gridSpec.enablePointer ? 1.0 : 0.0;
     u.uDotPitchPx.value = Math.max(1.5, dotPitchPx);
@@ -336,17 +371,6 @@ export function PortraitDissolve({
       -smoothPointerRef.current.y * 0.12 * tiltAttenuation,
       Math.min(1, clampedDelta * 5)
     );
-
-    // Confirm luminance & alpha textures have finished uploading cleanly before signaling ready
-    if (
-      !readySignaledRef.current &&
-      luminanceTexture.image &&
-      alphaTexture.image &&
-      weightTexture.image
-    ) {
-      readySignaledRef.current = true;
-      onReadyRef.current?.();
-    }
   });
 
   return (
@@ -358,7 +382,7 @@ export function PortraitDissolve({
         uniforms={uniforms}
         transparent
         depthWrite={false}
-        blending={THREE.AdditiveBlending}
+        blending={THREE.NormalBlending}
       />
     </points>
   );
