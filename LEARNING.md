@@ -1114,3 +1114,30 @@ All star properties live in flat pre-allocated typed arrays (`Float32Array` / `U
    **A:** Render the fast semantic `next/image` (`priority`, static blur placeholder) inside the DOM as the initial LCP element, code-split WebGL via `next/dynamic(..., { ssr: false })`, gate mobile `< 1024 px` `<Canvas>` initialization behind actual user scroll/touch (zero idle WebGL load on automated checks), cap DPR at `1.5`, crossfade visually once WebGL uploads, and keep `0 KB` added to initial hydration bundles.
 3. **Q:** *What happens if you use pure CSS linear RGB `#FF5B1F` directly in a Three.js custom `ShaderMaterial` with `AdditiveBlending`?*  
    **A:** Three.js `new THREE.Color("#FF5B1F")` converts sRGB hex values into linear RGB (`~1.0, 0.105, 0.014`). Custom shaders writing raw linear values without post-processing tone mapping or sRGB gamma boost look overly saturated red against dark black; calibrating copper/ember RGB balance (`#FF8A57` -> `#FF5B1F`) restores true warm amber-copper luminosity on additive dark frames.
+
+---
+
+## Module 35 — Full-Colour Studio Portrait Matting & Mouse-Tracking Compass Needle (`feat/portrait-colour-needle`)
+
+### 1. Why the Rest Portrait Switched to Full-Colour `next/image` + Studio Rim Lighting
+- Rendering `PortraitDissolve` at rest (`uProgress = 0`) replaced Sourasish's face with monochrome halftone dots on desktop. Keeping `PortraitFallback` (`next/image`, `priority`, `fetchPriority="high"`) at `opacity: 1` during rest delivers instant LCP, sharp retinal detail in true sRGB skin/jacket tones, zero dot-screen distortion over the face, and seamless colour-sampled particle handoff (`portrait-colour-diffuse.webp` + `THREE.NormalBlending`) once scrolling crosses `0.025`.
+- Background slate fringe from `portrait-cutout.png` was eliminated cleanly in `scripts/process-portrait.mjs` using a chamfer distance field paired with empty-backdrop sampling (`portrait-main.jpg`) and local opaque foreground colour decontamination — protecting warm skin/ear regions while stripping grey-blue sky halos along curly hair and charcoal lapel edges.
+
+### 2. Image Optimization Strategy
+- Master files sit untouched in `assets/source-portraits/` outside `/public`. `scripts/process-portrait.mjs` outputs `portrait-colour-1024.avif` (`79.4 KB`), `portrait-colour-1024.webp` (`103.7 KB`), and `portrait-colour-diffuse.webp` (`48.4 KB`), while `<Image>` negotiates modern `AVIF` (`~23.6 KB` at `640x640` for `2x` density on the `320px` dial) with automatic `WebP` fallback and a `24x24` colour-matched base64 blur placeholder (`CLS = 0`).
+
+### 3. Compass Math: `atan2`, Shortest-Path Wrap & Spring Physics
+- **`atan2` Bearing Angle:** Given dial center `(cx, cy)` (cached via `getBoundingClientRect()` on mount, `scroll`, `resize`, and `ResizeObserver` — never per frame) and pointer coordinates `(clientX, clientY)`, `Math.atan2(dy, dx) * (180 / Math.PI) + 90` maps East (`0 rad`) -> `90°` and North (`-PI/2 rad`) -> `0°` clockwise (`000°–359°`).
+- **Shortest-Path 359° ↔ 0° Wrap:** Storing a continuous unwrapped `currentDeg` and computing the signed shortest angular delta `((targetModDeg - curMod + 540) % 360) - 180` restricts every step to `[-180°, +180°)` so crossing North rotates smoothly across `360° -> 2°` instead of spinning `358°` backwards.
+- **Critically/Under-Damped Spring Smoothing:** Updating `angularVelocity += ((targetUnwrapped - currentDeg) * stiffness - angularVelocity * damping) * dt` with `stiffness = 138`, `damping = 22` (`zeta ~ 0.93`) and clamped `dt <= 0.05s` inside `Hero`'s single shared `gsap.ticker` callback yields magnetic inertia with zero jitter and auto-pauses when offscreen or when `document.visibilityState === "hidden"`.
+
+### 4. Why CSS Variables + Refs Instead of React State
+- Writing `--needle-deg` to `needlePivotRef` (`transform: rotate(calc(var(--needle-deg) * 1deg))`) and updating `bearingReadoutRef.current.textContent` at `<= 15 Hz` (`>= 67ms` throttle) keeps all 60–144 FPS angular updates off React's fiber reconciler (`0` component re-renders, GPU-composited transform only).
+
+### Interview Questions & Model Answers
+1. **Q:** *Why add `90°` to `Math.atan2(dy, dx)` and use `((delta + 540) % 360) - 180` when rotating a compass needle?*  
+   **A:** Screen `atan2(dy, dx)` defines `0°` pointing East (`+X`) clockwise, whereas navigation bearings define `0°` at North (`-Y`); `+90°` aligns North to `0°`. Wrapping modular angles with `((target - current + 540) % 360) - 180` yields the signed shortest turn `[-180°, +180°)`, preventing `359° -> 1°` from unwinding `358°` counter-clockwise.
+2. **Q:** *How do you keep a viewport-tracking compass accurate when the page scrolls without calling `getBoundingClientRect()` in `requestAnimationFrame`?*  
+   **A:** Cache the dial rectangle inside passive `scroll`, `resize`, and `ResizeObserver` callbacks only, recomputing `(cachedCenterX, cachedCenterY)` and updating the target bearing from the last known pointer coordinates whenever layout/scroll changes. That eliminates forced synchronous layout inside the frame tick.
+3. **Q:** *Why export `portrait-colour-1024.avif/.webp` outside `/public` masters and combine CSS background glow with `THREE.NormalBlending` for scroll dissolve?*  
+   **A:** Keeping untouched masters outside `/public` avoids shipping heavy assets while Next/Sharp serves compact `AVIF`/`WebP` (`23.6 KB` delivered on desktop). Placing the studio dot grid and rim aura strictly behind the cutout silhouette keeps skin tones accurate, and switching `PortraitDissolve` to `THREE.NormalBlending` prevents additive washout over full-colour skin pixels during scroll handoff.

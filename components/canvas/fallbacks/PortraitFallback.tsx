@@ -33,7 +33,7 @@ export function PortraitFallback({
             width={1024}
             height={1024}
             quality={90}
-            sizes="(max-width: 640px) 640px, 640px"
+            sizes="(max-width: 640px) 78vw, (max-width: 1200px) 280px, 360px"
             priority={priority}
             fetchPriority={priority ? "high" : undefined}
             decoding="async"
