@@ -1,0 +1,152 @@
+.labMain {
+  min-height: 100dvh;
+  background-color: #07080a;
+  color: #f4f2ee;
+  padding: 5.5rem 1.5rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.topBar {
+  width: 100%;
+  max-width: 1080px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1rem 2rem;
+  padding-right: 300px;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+
+  @media (max-width: 900px) {
+    padding-right: 0;
+  }
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c2c7d4;
+  text-decoration: none;
+
+  &:hover {
+    color: #f4f2ee;
+  }
+}
+
+.headingWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.eyebrow {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ff5b1f;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.hudRow {
+  width: 100%;
+  max-width: 1080px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c2c7d4;
+}
+
+.hudPill {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(14, 17, 24, 0.75);
+}
+
+.hudAccent {
+  color: #ff8a57;
+  font-weight: 600;
+}
+
+.stageFrame {
+  position: relative;
+  width: 100%;
+  max-width: 1080px;
+  height: clamp(460px, 68vh, 660px);
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background:
+    radial-gradient(circle at 50% 48%, rgba(16, 20, 29, 0.65) 0%, rgba(7, 8, 10, 0.98) 72%);
+  overflow: hidden;
+}
+
+.canvasLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.compassGuide {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(76vw, 320px);
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 0 38px rgba(77, 168, 255, 0.09);
+  pointer-events: none;
+  z-index: 1;
+  background-image: radial-gradient(rgba(244, 242, 238, 0.16) 1px, transparent 1px);
+  background-size: 9px 9px;
+}
+
+.compassOuterRing {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(122vw, 512px);
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.overlayCaption {
+  position: absolute;
+  bottom: 1rem;
+  left: 1.25rem;
+  right: 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a9abb2;
+  pointer-events: none;
+  z-index: 4;
+}
