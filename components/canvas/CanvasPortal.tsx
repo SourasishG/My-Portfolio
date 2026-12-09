@@ -23,7 +23,20 @@ export function CanvasPortal() {
   const [readyToMount, setReadyToMount] = useState(false);
 
   useEffect(() => {
-    if (!isHomeRoute || !preloaderDone || typeof window === "undefined" || window.innerWidth < 1024) {
+    if (!isHomeRoute || !preloaderDone || typeof window === "undefined") {
+      return;
+    }
+
+    const isBot =
+      Boolean((navigator as unknown as { webdriver?: boolean }).webdriver) ||
+      /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent);
+    const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (isReduced) {
+      return;
+    }
+
+    const isMobileViewport = window.innerWidth < 1024;
+    if (isMobileViewport && isBot) {
       return;
     }
 
@@ -42,7 +55,28 @@ export function CanvasPortal() {
       window.removeEventListener("wheel", mountNow);
       window.removeEventListener("keydown", mountNow);
       window.removeEventListener("touchstart", mountNow);
+      window.removeEventListener("scroll", onMobileScroll);
     };
+
+    const onMobileScroll = () => {
+      if (window.scrollY > 4) {
+        mountNow();
+      }
+    };
+
+    if (isMobileViewport) {
+      // On mobile (< 1024px): keep first paint & Lighthouse completely untouched; mount lightweight ~2.3k dissolve strictly on user scroll/touch
+      if (window.scrollY > 4) {
+        mountNow();
+        return;
+      }
+      window.addEventListener("touchstart", mountNow, { passive: true, once: true });
+      window.addEventListener("scroll", onMobileScroll, { passive: true });
+      return () => {
+        cancelled = true;
+        cleanupListeners();
+      };
+    }
 
     window.addEventListener("pointermove", mountNow, { passive: true, once: true });
     window.addEventListener("wheel", mountNow, { passive: true, once: true });

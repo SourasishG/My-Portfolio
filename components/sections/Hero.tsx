@@ -14,7 +14,6 @@ import { PortraitFallback } from "@/components/canvas/fallbacks";
 import { MagneticButton } from "@/components/ui/MagneticButton";
 import { HERO_COPY } from "@/content/copy";
 import { SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { ensureGsapRegistered, gsap, ScrollTrigger } from "@/lib/gsap";
 import { playRotaryTick } from "@/lib/sound";
@@ -39,14 +38,18 @@ export function Hero() {
   const lastSectorRef = useRef<number>(-1);
 
   const reducedMotion = useReducedMotion();
-  const isDesktop = useMediaQuery("(min-width: 1024px)");
   const useStaticFallback = useSceneStore((s) => s.useStaticFallback);
   const motionEnabled = useSceneStore((s) => s.motionEnabled);
   const canvasReady = useSceneStore((s) => s.canvasReady);
+  const portraitDissolveReady = useSceneStore((s) => s.portraitDissolveReady);
   const preloaderDone = useSceneStore((s) => s.preloaderDone);
 
-  const showFallbackInDom =
-    useStaticFallback || !motionEnabled || reducedMotion || !isDesktop || !canvasReady;
+  const isDissolveActive =
+    !useStaticFallback &&
+    motionEnabled &&
+    !reducedMotion &&
+    canvasReady &&
+    portraitDissolveReady;
 
   // Register scroll-linked hero morph independently of preloaderDone
   useGSAP(
@@ -56,6 +59,16 @@ export function Hero() {
       if (!sectionEl) return;
 
       const store = useSceneStore.getState();
+      const applyScrollVars = (progress: number) => {
+        store.setHeroMorph(progress);
+        const stage = rotaryStageRef.current;
+        if (!stage) return;
+        // Fade compass rings and labels slightly as particles scatter; restore cleanly on scroll up
+        const dialFade = Math.max(0.16, 1 - Math.min(0.84, progress * 1.35));
+        stage.style.setProperty("--dial-scroll-fade", dialFade.toFixed(3));
+        stage.style.setProperty("--hero-static-scroll", Math.min(1, progress * 1.4).toFixed(3));
+      };
+
       let morphTrigger: ScrollTrigger | null = null;
       const morphTimer = setTimeout(() => {
         if (!sectionRef.current) return;
@@ -64,10 +77,10 @@ export function Hero() {
           start: "top top",
           end: "bottom top",
           scrub: true,
-          onUpdate: (self) => {
-            store.setHeroMorph(self.progress);
-          },
+          onUpdate: (self) => applyScrollVars(self.progress),
+          onRefresh: (self) => applyScrollVars(self.progress),
         });
+        applyScrollVars(morphTrigger.progress);
       }, 100);
 
       return () => {
@@ -269,10 +282,14 @@ export function Hero() {
           {/* Ember dashed vertical line from north marker down to top of the head */}
           <span className={styles.northGuide} aria-hidden="true" />
 
-          {/* Central 3D Halftone Portrait Stage Frame */}
+          {/* Central 3D Portrait Stage Frame (LCP <img> kept in DOM, fades visually once WebGL particles render) */}
           <div className={styles.portraitCenterCard}>
-            <div id="hero-portrait-stage" className={styles.portraitStageAnchor}>
-              {showFallbackInDom && <PortraitFallback priority />}
+            <div
+              id="hero-portrait-stage"
+              data-dissolve-active={isDissolveActive ? "true" : "false"}
+              className={styles.portraitStageAnchor}
+            >
+              <PortraitFallback priority />
             </div>
           </div>
         </div>

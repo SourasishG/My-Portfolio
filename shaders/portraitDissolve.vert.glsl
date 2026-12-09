@@ -22,6 +22,7 @@ uniform float uShearAmp;
 
 attribute vec2 aGridUv;
 attribute vec3 aSeed;
+attribute float aIsBgGrid;
 
 varying float vLum;
 varying float vAlphaMask;
@@ -31,6 +32,7 @@ varying float vWaveMix;
 varying float vPointerFocus;
 varying float vEdgeRim;
 varying float vGlobalFade;
+varying float vBgDot;
 
 // 3D Simplex Noise (self-contained single-draw-call GPU noise)
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -99,12 +101,30 @@ void main() {
   float circleClip = 1.0 - smoothstep(0.468, 0.494, distFromCircleCenter);
   float activeMask = rawAlpha * circleClip;
 
-  // Discard empty / transparent background lattice points cleanly (zero work in fragment)
+  // Background regular fine dot grid inside compass circle ONLY at rest (fades out softly on scroll)
   if (activeMask < 0.08) {
+    float bgFade = (1.0 - smoothstep(0.08, 0.30, uProgress)) * (1.0 - smoothstep(0.28, 0.475, distFromCircleCenter));
+    if (aIsBgGrid > 0.5 && circleClip > 0.35 && bgFade > 0.01) {
+      vec4 mvBg = modelViewMatrix * vec4(aGridUv.x - 0.5, aGridUv.y - 0.5, 0.0, 1.0);
+      gl_Position = projectionMatrix * mvBg;
+      gl_PointSize = clamp(uDotPitchPx * 0.72 * uPixelRatio, 1.2, 4.5);
+      vBgDot = 1.0;
+      vGlobalFade = bgFade;
+      vLum = 0.0;
+      vAlphaMask = 1.0;
+      vTravel = 0.0;
+      vCoreWeight = 0.0;
+      vWaveMix = 0.0;
+      vPointerFocus = 0.0;
+      vEdgeRim = 0.0;
+      return;
+    }
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 0.0;
+    vBgDot = 0.0;
     return;
   }
+  vBgDot = 0.0;
 
   float lum = texture2D(uLuminanceMap, clampedUv).r;
   float weight = texture2D(uWeightMap, clampedUv).r;
@@ -198,9 +218,9 @@ void main() {
   // Point size choreography:
   // - Intact (localBreak=0): screen-pitch calibrated halftone discs form crisp tonal face without additive washout
   // - Mid-dissolve: dots slightly swell as they break into 3D vortex, then settle into fine crisp wave dots
-  float lumSized = mix(0.42, 1.48, pow(lum, 0.72));
+  float lumSized = mix(0.40, 1.62, pow(lum, 0.68));
   float breakPulse = 1.0 + 0.42 * sin(localBreak * 3.14159) * (1.0 - waveMix);
-  float waveScale = mix(1.0, 0.52, waveMix);
+  float waveScale = mix(1.0, 0.56, waveMix);
   float cursorBoost = 1.0 - pushInfluence * 0.14;
 
   // Perspective distance scaling relative to rest plane depth uBaseCamZ

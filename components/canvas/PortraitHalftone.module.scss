@@ -31,6 +31,19 @@
   object-position: 50% 18%;
   transform: scale(1.02) translateY(3%);
   display: block;
+  transition: opacity 0.35s ease;
+}
+
+:global([data-dissolve-active="true"]) .fallbackContainer {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+:global([data-dissolve-active="false"]) .fallbackContainer {
+  opacity: calc(1 - var(--hero-static-scroll, 0) * 0.94);
+  transform: translate3d(0, calc(var(--hero-static-scroll, 0) * 28px), 0);
+  transition: opacity 0.15s linear, transform 0.15s linear;
 }
 
 /* Faint regular dot grid ONLY behind the cutout portrait (z-index 0 < image z-index 1) */
