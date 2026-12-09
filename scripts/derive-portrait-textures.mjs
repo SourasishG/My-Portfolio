@@ -23,20 +23,28 @@ async function main() {
   const meta = await sharp(SRC).metadata();
   console.log("Source:", { width: meta.width, height: meta.height, channels: meta.channels, bytes: fs.statSync(SRC).size });
 
-  // 1. Alpha mask (768x768): smooth silhouette opacity for GPU alpha cutoff without haloing
+  // 1. Alpha mask (768x768): extract channel 3 separately first so sharp never mixes RGB & alpha steps
   const alphaSize = 768;
-  const { data: alphaRaw, info: alphaInfo } = await sharp(SRC)
+  const { data: alphaSrcRaw, info: alphaSrcInfo } = await sharp(SRC)
     .ensureAlpha()
-    .extractChannel("alpha")
+    .extractChannel(3)
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const { data: alphaRaw, info: alphaInfo } = await sharp(alphaSrcRaw, {
+    raw: { width: alphaSrcInfo.width, height: alphaSrcInfo.height, channels: 1 },
+  })
     .resize(alphaSize, alphaSize, { fit: "contain", kernel: sharp.kernel.lanczos3 })
     .blur(0.7)
     .toColorspace("b-w")
-    .extractChannel(0)
     .raw()
     .toBuffer({ resolveWithObject: true });
 
   const alphaOutPath = path.join(OUT_DIR, "portrait-alpha.webp");
-  await sharp(alphaRaw, { raw: { width: alphaInfo.width, height: alphaInfo.height, channels: 1 } })
+  await sharp(alphaRaw, {
+    raw: { width: alphaInfo.width, height: alphaInfo.height, channels: alphaInfo.channels },
+  })
+    .extractChannel(0)
     .toColorspace("b-w")
     .webp({ quality: 88, effort: 5 })
     .toFile(alphaOutPath);
@@ -48,8 +56,6 @@ async function main() {
     .grayscale()
     .resize(alphaSize, alphaSize, { fit: "contain", kernel: sharp.kernel.lanczos3 })
     .linear(1.06, -4)
-    .toColorspace("b-w")
-    .extractChannel(0)
     .raw()
     .toBuffer({ resolveWithObject: true });
 
@@ -69,7 +75,7 @@ async function main() {
   // Face core (~cx=0.50, cy=0.41) holds ~1.0 (white, breaks last); hair top & blazer shoulders taper toward 0.0 (black, break first).
   const wSize = 256;
   const { data: alphaSmall, info: smallInfo } = await sharp(alphaRaw, {
-    raw: { width: alphaInfo.width, height: alphaInfo.height, channels: 1 },
+    raw: { width: alphaInfo.width, height: alphaInfo.height, channels: alphaInfo.channels },
   })
     .resize(wSize, wSize, { fit: "fill" })
     .raw()
