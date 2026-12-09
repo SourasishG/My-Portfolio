@@ -28,6 +28,8 @@ export interface PortraitDissolveProps {
   standaloneScale?: number;
   /** Fired once textures finish decoding cleanly on first frame */
   onReady?: () => void;
+  /** Fired on unmount so DOM fallback reappears cleanly */
+  onDispose?: () => void;
 }
 
 function deterministicHash(seed: number): number {
@@ -88,6 +90,7 @@ export function PortraitDissolve({
   labShearAmp = 1.45,
   standaloneScale = 2.75,
   onReady,
+  onDispose,
 }: PortraitDissolveProps) {
   const pointsRef = useRef<THREE.Points>(null);
   const materialRef = useRef<THREE.ShaderMaterial>(null);
@@ -95,6 +98,10 @@ export function PortraitDissolve({
   const smoothProgressRef = useRef(0);
   const smoothPointerRef = useRef(new THREE.Vector2(0, 0));
   const readySignaledRef = useRef(false);
+  const onReadyRef = useRef(onReady);
+  const onDisposeRef = useRef(onDispose);
+  onReadyRef.current = onReady;
+  onDisposeRef.current = onDispose;
 
   const glPixelRatio = useThree((state) => state.gl.getPixelRatio());
   const glDomElement = useThree((state) => state.gl.domElement);
@@ -144,9 +151,11 @@ export function PortraitDissolve({
 
   useEffect(() => {
     return () => {
+      readySignaledRef.current = false;
       luminanceTexture.dispose();
       alphaTexture.dispose();
       weightTexture.dispose();
+      onDisposeRef.current?.();
     };
   }, [luminanceTexture, alphaTexture, weightTexture]);
 
@@ -325,7 +334,7 @@ export function PortraitDissolve({
       weightTexture.image
     ) {
       readySignaledRef.current = true;
-      onReady?.();
+      onReadyRef.current?.();
     }
   });
 

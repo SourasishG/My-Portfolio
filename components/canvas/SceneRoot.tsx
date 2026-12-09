@@ -308,6 +308,7 @@ export function SceneRoot() {
                   viewportSelector="#hero-portrait-stage"
                   visible={showHeroPortrait}
                   onReady={() => setPortraitDissolveReady(true)}
+                  onDispose={() => setPortraitDissolveReady(false)}
                 />
               )}
 
