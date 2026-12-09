@@ -8,7 +8,8 @@ uniform vec2 uPointer;
 uniform float uPointerStrength;
 uniform float uPointSizeBase;
 uniform float uPixelRatio;
-uniform float uStageScale;
+uniform float uDotPitchPx;
+uniform float uBaseCamZ;
 
 uniform float uPhaseIdleEnd;
 uniform float uPhaseDissolveEnd;
@@ -197,16 +198,17 @@ void main() {
   gl_Position = projectionMatrix * mvPosition;
 
   // Point size choreography:
-  // - Intact (localBreak=0): tightly luminance-scaled dots form sharp B&W portrait silhouette (dark shadows stay small)
-  // - Mid-dissolve: dots slightly pulse larger as they glow & break, then shrink cleanly into wave field particles
-  float lumSized = mix(0.28, 1.18, pow(lum, 0.72));
-  float breakPulse = 1.0 + 0.58 * sin(localBreak * 3.14159) * (1.0 - waveMix);
-  float waveScale = mix(1.0, 0.56, waveMix);
-  float cursorBoost = 1.0 + pushInfluence * 0.28;
+  // - Intact (localBreak=0): screen-pitch calibrated halftone discs form crisp tonal face without additive washout
+  // - Mid-dissolve: dots slightly swell as they break into 3D vortex, then taper into calm wave field
+  float lumSized = mix(0.42, 1.48, pow(lum, 0.72));
+  float breakPulse = 1.0 + 0.45 * sin(localBreak * 3.14159) * (1.0 - waveMix);
+  float waveScale = mix(1.0, 0.46, waveMix);
+  float cursorBoost = 1.0 + pushInfluence * 0.24;
 
-  // Perspective distance scaling so points scale accurately with stage size & DPI
-  float pxScale = (uPointSizeBase * uStageScale * uPixelRatio) / max(1.0, -mvPosition.z * 0.45);
-  gl_PointSize = clamp(lumSized * breakPulse * waveScale * cursorBoost * pxScale * endFade, 0.0, 22.0);
+  // Perspective distance scaling relative to rest plane depth uBaseCamZ
+  float perspectiveScale = clamp(uBaseCamZ / max(1.2, -mvPosition.z), 0.55, 2.2);
+  float sizePx = uDotPitchPx * uPointSizeBase * lumSized * breakPulse * waveScale * cursorBoost * perspectiveScale * endFade;
+  gl_PointSize = clamp(sizePx, 0.0, 26.0 * uPixelRatio);
 
   vLum = lum;
   vAlphaMask = activeMask;

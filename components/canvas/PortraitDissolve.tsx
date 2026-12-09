@@ -160,7 +160,8 @@ export function PortraitDissolve({
       uPointerStrength: { value: gridSpec.enablePointer ? 1.0 : 0.0 },
       uPointSizeBase: { value: gridSpec.basePointScale },
       uPixelRatio: { value: Math.min(glPixelRatio, gridSpec.dprCap) },
-      uStageScale: { value: standaloneScale },
+      uDotPitchPx: { value: 3.4 },
+      uBaseCamZ: { value: 5.05 },
       uPhaseIdleEnd: { value: PORTRAIT_DISSOLVE_PHASES.idleEnd },
       uPhaseDissolveEnd: { value: PORTRAIT_DISSOLVE_PHASES.dissolveEnd },
       uPhaseWaveEnd: { value: PORTRAIT_DISSOLVE_PHASES.waveEnd },
@@ -280,13 +281,18 @@ export function PortraitDissolve({
       Math.min(1, clampedDelta * 9)
     );
 
+    const cappedDpr = Math.min(glPixelRatio, gridSpec.dprCap);
+    const pxPerWorldUnit = (state.size.height / Math.max(0.1, state.viewport.height)) * cappedDpr;
+    const dotPitchPx = (currentFitScale / Math.max(1, gridSpec.cols)) * pxPerWorldUnit;
+
     const u = mat.uniforms;
     u.uTime.value = (u.uTime.value as number) + clampedDelta;
     u.uProgress.value = smoothProgressRef.current;
     (u.uPointer.value as THREE.Vector2).copy(smoothPointerRef.current);
     u.uPointerStrength.value = gridSpec.enablePointer ? 1.0 : 0.0;
-    u.uStageScale.value = Math.max(1.5, currentFitScale * (gridSpec.cols / 36));
-    u.uPixelRatio.value = Math.min(glPixelRatio, gridSpec.dprCap);
+    u.uDotPitchPx.value = Math.max(1.5, dotPitchPx);
+    u.uBaseCamZ.value = Math.max(1.5, state.camera.position.z);
+    u.uPixelRatio.value = cappedDpr;
     u.uPointSizeBase.value = gridSpec.basePointScale;
     u.uWaveSpreadX.value = viewportSelector ? 2.85 : 2.35;
     u.uWaveSpreadY.value = 0.72;

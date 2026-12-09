@@ -40,7 +40,7 @@ export function getDissolveGridSpec(
     return {
       cols: 48,
       rows: 56, // 2,688 grid slots (~1.8k-2.3k active silhouette points)
-      basePointScale: 1.48,
+      basePointScale: 1.06,
       enablePointer: false,
       enableWave: false,
       dprCap: 1.5,
@@ -50,7 +50,7 @@ export function getDissolveGridSpec(
     return {
       cols: 68,
       rows: 82, // 5,576 grid slots (~3.6k-4.4k active silhouette points)
-      basePointScale: 1.26,
+      basePointScale: 1.02,
       enablePointer: true,
       enableWave: true,
       dprCap: 1.5,
@@ -59,7 +59,7 @@ export function getDissolveGridSpec(
   return {
     cols: 94,
     rows: 112, // 10,528 grid slots (~6.5k-7.6k active silhouette points)
-    basePointScale: 1.08,
+    basePointScale: 1.0,
     enablePointer: true,
     enableWave: true,
     dprCap: 1.5,
