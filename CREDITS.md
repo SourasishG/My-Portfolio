@@ -32,3 +32,6 @@ All external fonts, HDRI environments, textures, and libraries used in **SIGNAL*
 
 ## HDRIs / Environments
 - **S4 Procedural Glass Studio Environment** (`components/canvas/GlassObject.tsx`) — Self-contained procedural equirectangular specular + spectral light card map baked into a Three.js `PMREMGenerator` environment texture (`0` external HDRI network dependencies, `0` third-party attribution required).
+
+## Geographic Reference Data
+- **Natural Earth 1:50m Physical Land Polygons (`ne_50m_land.geojson`)** — Public Domain (`https://www.naturalearthdata.com/` / `nvkelso/natural-earth-vector`), processed at build time via `scripts/build-earth.mjs` into compact biome classification arrays for the low-poly Earth scene (`0` external runtime fetches).

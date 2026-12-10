@@ -1,0 +1,127 @@
+@use "abstracts/tokens" as *;
+@use "abstracts/mixins" as *;
+
+.labMain {
+  min-height: 100vh;
+  background-color: #030407;
+  color: $white;
+  padding: 1.5rem 2rem 3rem;
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: $font-mono;
+  font-size: 0.75rem;
+  color: $cyan;
+  border: 1px solid $line;
+  padding: 0.45rem 0.75rem;
+  background-color: rgba($charcoal, 0.72);
+  text-decoration: none;
+
+  &:hover {
+    border-color: $cyan;
+  }
+}
+
+.headingWrap {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.eyebrow {
+  font-family: $font-mono;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: $cyan;
+}
+
+.title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.hudRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.hudPill {
+  font-family: $font-mono;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  padding: 0.35rem 0.65rem;
+  background-color: rgba($charcoal, 0.72);
+  border: 1px solid $line;
+  color: $muted;
+}
+
+.hudAccent {
+  color: $white;
+}
+
+.stageFrame {
+  position: relative;
+  width: min(100%, 644px);
+  aspect-ratio: 644 / 491;
+  border: 1px solid $line;
+  background-color: #030407;
+  overflow: hidden;
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.cornerTL,
+.cornerTR,
+.cornerBL,
+.cornerBR {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.cornerTL {
+  top: 0;
+  left: 0;
+  border-top: 2px solid $cyan;
+  border-left: 2px solid $cyan;
+}
+
+.cornerTR {
+  top: 0;
+  right: 0;
+  border-top: 2px solid $chrome-hi;
+  border-right: 2px solid $chrome-hi;
+}
+
+.cornerBL {
+  bottom: 0;
+  left: 0;
+  border-bottom: 2px solid $line-strong;
+  border-left: 2px solid $line-strong;
+}
+
+.cornerBR {
+  bottom: 0;
+  right: 0;
+  border-bottom: 2px solid $cyan;
+  border-right: 2px solid $cyan;
+}
