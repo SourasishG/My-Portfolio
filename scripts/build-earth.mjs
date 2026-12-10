@@ -371,7 +371,7 @@ function buildLodData(detail, landMask, seaDist, maskW, maskH, targetTreeCount, 
       if (
         (biome === BIOME.FOREST || (biome === BIOME.GRASS && seed > 0.65)) &&
         lat >= -54 &&
-        lat <= 63.5 &&
+        lat <= 60.5 &&
         !inGreenlandNeighborhood
       ) {
         candidateTrees.push({

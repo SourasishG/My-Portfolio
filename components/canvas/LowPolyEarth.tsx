@@ -827,7 +827,7 @@ export function LowPolyEarth({
     if (rimMatRef.current) {
       const ru = rimMatRef.current.uniforms;
       (ru.uSunDir.value as THREE.Vector3).set(lx, ly, lz).normalize();
-      ru.uRimIntensity.value = labOverrides?.rimIntensity ?? 0.36;
+      ru.uRimIntensity.value = labOverrides?.rimIntensity ?? 0.5;
     }
 
     // 5. Constant West -> East rotation + pointer hover tilt + drag inertia
@@ -868,9 +868,9 @@ export function LowPolyEarth({
       1 - Math.exp(-5 * clampedDelta)
     );
 
-    const overheadPitch = THREE.MathUtils.degToRad(labOverrides?.overheadPitchDeg ?? 34);
+    const overheadPitch = THREE.MathUtils.degToRad(labOverrides?.overheadPitchDeg ?? 32);
     const axialTilt = THREE.MathUtils.degToRad(labOverrides?.axialTiltDeg ?? 10);
-    const initYaw = THREE.MathUtils.degToRad(labOverrides?.initialYawDeg ?? 16);
+    const initYaw = THREE.MathUtils.degToRad(labOverrides?.initialYawDeg ?? 12);
 
     spinGroup.parent!.rotation.set(
       overheadPitch + compensatePitch + hoverTiltRef.current.y + dragPitchRef.current,
@@ -963,7 +963,7 @@ export function LowPolyEarth({
 
         {/* Subtle warm sunlight limb glow on the lit right edge (zero rays or flares) */}
         <mesh frustumCulled={false}>
-          <sphereGeometry args={[1.032, 48, 32]} />
+          <sphereGeometry args={[1.036, 48, 32]} />
           <shaderMaterial
             ref={rimMatRef}
             vertexShader={RIM_VERT}
