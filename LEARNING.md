@@ -1141,3 +1141,39 @@ All star properties live in flat pre-allocated typed arrays (`Float32Array` / `U
    **A:** Cache the dial rectangle inside passive `scroll`, `resize`, and `ResizeObserver` callbacks only, recomputing `(cachedCenterX, cachedCenterY)` and updating the target bearing from the last known pointer coordinates whenever layout/scroll changes. That eliminates forced synchronous layout inside the frame tick.
 3. **Q:** *Why export `portrait-colour-1024.avif/.webp` outside `/public` masters and combine CSS background glow with `THREE.NormalBlending` for scroll dissolve?*  
    **A:** Keeping untouched masters outside `/public` avoids shipping heavy assets while Next/Sharp serves compact `AVIF`/`WebP` (`23.6 KB` delivered on desktop). Placing the studio dot grid and rim aura strictly behind the cutout silhouette keeps skin tones accurate, and switching `PortraitDissolve` to `THREE.NormalBlending` prevents additive washout over full-colour skin pixels during scroll handoff.
+
+
+---
+
+## Module 36 — Real-Time Low-Poly 3D Planet Earth (`LowPolyEarth.tsx`, `scripts/build-earth.mjs`, `/lab/earth`)
+
+### 1. Flat Shading & Per-Triangle Vertex Colours
+- **Flat Shading (`flatShading: true`):** Smooth shading interpolates vertex normals continuously across triangles to hide edges. Enabling `flatShading` computes a single constant face normal per triangle (or uses hardware screen-space derivatives `dFdx/dFdy`), so every triangular ocean wave and terrain facet catches directional sunlight cleanly as a sharp geometric polygon.
+- **Vertex Colours (`vertexColors: true`):** Instead of downloading and sampling a heavy 2K/4K planetary texture image, we assign an RGB colour (`THREE.BufferAttribute` named `color`) directly onto each triangle's 3 vertices in a non-indexed `BufferGeometry`. Three.js multiplies that triangle's colour inside the GPU fragment pass at near-zero memory cost (`0` external texture fetches).
+
+### 2. How an Icosphere Is Built
+- A classic UV-sphere slices longitude and latitude lines, pinching dozens of skinny triangles together at the North and South Poles.
+- An **icosphere (`THREE.IcosahedronGeometry(radius, detail)`)** starts from a regular 20-faced icosahedron, subdivides each edge evenly across `detail` steps, and projects every new vertex radially onto `r = 1`. Every face keeps nearly equal area everywhere from Equator to Greenland, following $20 \times (\text{detail} + 1)^2$ total faces (`8,000` faces on High `detail=19`, `4,500` on Mid `detail=14`, `2,420` on Mobile `detail=10`).
+- **Crack-free coastline extrusions:** Land triangles displace outward (`1.012–1.022`) while sea vertices stay around `1.000 ± 0.004`. Every triangle edge bordering both land and sea emits two outward-wound cliff triangles connecting the land vertex to the sea vertex, keeping continents watertight inside a single mesh (`1` draw call).
+
+### 3. Converting a Real Land Mask into Per-Face Biomes
+- `scripts/build-earth.mjs` loads public-domain **Natural Earth `1:50m` Physical Land Polygons (`ne_50m_land.geojson`)** once at build time and rasterizes a `1024 × 512` equirectangular land/sea bitmap plus a Chamfer distance field measuring how many pixels each ocean cell sits from the nearest shore.
+- For each icosphere face across all 3 LODs, the generator maps `(nx, ny, nz)` to `(lon, lat)` (`4` corner-biased samples per triangle so thin channels like the Red Sea and Mediterranean remain intact):
+  - **Sea faces** become deep ocean, mid ocean, or turquoise coastal shelf based on coastal distance.
+  - **Land faces** become polar ice caps (Greenland & Antarctica), mountain chains (Andes, Rockies, Alps, Himalaya), desert sand (Sahara, Arabia, Gobi, Outback), tundra, forest, or grass using latitude rules plus warped 3D simplex noise.
+
+### 4. Instancing (`THREE.InstancedMesh`) & Why It Is Fast
+- Mounting `302` 2-tier 6-sided pine cones and `22` multi-puff low-poly clouds as regular React `<mesh>` children would issue `324` separate CPU-to-GPU draw calls every frame.
+- `THREE.InstancedMesh` uploads ONE reusable pine geometry (`treeGeo`) and ONE cloud cluster geometry (`cloudGeo`) alongside compact transform matrices (`setMatrixAt`) and per-instance tints (`setColorAt`) inside a `useEffect` when the LOD mounts. At runtime, the GPU renders all `302` trees in **1 draw call** and all `22` clouds in **1 draw call** (keeping the whole scene at **6 draw calls total**: card backdrop, star points, sunlit corona plane, globe mesh, instanced trees, and instanced clouds).
+
+### 5. Sunlit Corona / Fresnel Rim Glow & Single-Light Day/Night Terminator
+- **Day/Night Terminator:** One warm `directionalLight` (`#FFF2D9`, intensity `3.55`) positioned right/upper-front (`azimuth 32°`, `elevation 22°`) illuminates triangles strictly by $\max(0, \mathbf{N} \cdot \mathbf{L})$, carving a sharp faceted shadow line across Africa and the Atlantic without any ray artifacts. A cool cobalt-navy `ambientLight` (`#24478F`) and `hemisphereLight` prevent the night hemisphere from turning pure black so deep ocean and Americas forest facets stay readable.
+- **Sunlit Corona (`RIM_VERT` / `RIM_FRAG`):** An additive backdrop plane behind the globe computes exponential radial decay outside $r \approx 1.0$ masked toward `uSunDir.xy`, creating a soft golden glow strictly behind the lit right edge with zero halo ring on the dark limb or bottom border.
+
+### Interview Questions & Model Answers
+1. **Q:** *Why generate static icosphere biome payloads at build time (`scripts/build-earth.mjs`) into TypeScript typed arrays instead of parsing a 1.6 MB GeoJSON in the browser?*  
+   **A:** Parsing 1.6 MB of polygon coordinates and running hundreds of thousands of point-in-polygon tests on client startup would stall main-thread hydration and hurt TBT/LCP. Pre-computing compact base64 biome byte arrays shrinks the runtime payload to `61.4 KB` raw, keeps the `ne_50m_land.geojson` source outside `/public`, and constructs all buffers in milliseconds when Section 07 approaches view.
+2. **Q:** *How do you keep a card-hosted 3D scene centered and straight-on inside a persistent full-viewport `<Canvas>` when the card sits in the left grid column?*  
+   **A:** In `useFrame`, project the card DOM rect (`#aspirations-s5-stage`) to world coordinates `(worldX, worldY)`, counter-rotate the globe parent by `-atan2(worldX, camZ)` so perspective rays hit the Earth center-on rather than skewing sideways, and shift the `z = -1.35` card backdrop plane by `worldX * ((camZ - backZ) / camZ - 1)` so off-axis parallax never shifts the starfield card outside its corner brackets.
+3. **Q:** *How does drag-to-spin with inertia work cleanly on mobile without breaking vertical page scroll?*  
+   **A:** Applying CSS `touch-action: pan-y` on `#aspirations-s5-stage` tells the browser to handle vertical swipes natively. Inside passive pointer listeners, touch gestures check the first `5 px` of movement: vertical deltas relinquish control to scroll (`axisLock = "scroll"`), while horizontal deltas drive `spinOffsetRef` and damped angular velocity refs (`exp(-delta * 3.4)` in `useFrame`) with zero React `setState` re-renders.

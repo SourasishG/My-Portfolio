@@ -4,7 +4,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import { ArrowDownRight, Compass, Cpu, Layers } from "lucide-react";
-import { ChromeArchesFallback } from "@/components/canvas/fallbacks";
+import { LowPolyEarthFallback } from "@/components/canvas/fallbacks";
 import {
   ASPIRATIONS_COPY,
   ASPIRATIONS_HORIZONS,
@@ -29,10 +29,11 @@ function PillarIcon({ id }: { id: AspirationPillar["id"] }) {
  * Returns crisply from Section 06 `$paper` (`#F4F4F2`) back to `$ink` (`#07080B`).
  * - GSAP + ScrollTrigger owns `.aspirations-hud-line` stroke draw, `.aspirations-copy`
  *   entrance settles (`opacity: 1` preserved), and continuous section scrub writing
- *   `aspirationsProgress` into `useSceneStore` for S5 `ChromeArches`.
- * - `#aspirations-s5-stage` exposes the transparent aperture on desktop/WebGL and
- *   automatically displays crisp monochrome `<ChromeArchesFallback />` under
- *   reduced motion, low GPU tier, or while scrolling outside Section 07.
+ *   `aspirationsProgress` into `useSceneStore`.
+ * - `#aspirations-s5-stage` hosts the live rotating low-poly Earth (`LowPolyEarth` inside
+ *   the single persistent `<Canvas>`) with drag-to-spin inertia and automatically shows
+ *   `<LowPolyEarthFallback />` under Motion Off, reduced motion, low/unavailable WebGL,
+ *   or while scrolled outside Section 07.
  */
 export function Aspirations() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -42,13 +43,13 @@ export function Aspirations() {
   const gsapArmed = useSectionActiveTrigger(sectionRef);
   const activeSection = useSceneStore((s) => s.activeSection);
   const useStaticFallback = useSceneStore((s) => s.useStaticFallback);
-  const chromeArchesReady = useSceneStore((s) => s.chromeArchesReady);
+  const earthReady = useSceneStore((s) => s.earthReady);
 
   const s5ShaderVisible =
     !useStaticFallback &&
     !reducedMotion &&
     activeSection === "aspirations" &&
-    chromeArchesReady;
+    earthReady;
 
   useGSAP(
     () => {
@@ -185,7 +186,7 @@ export function Aspirations() {
           </div>
         </header>
 
-        {/* Sculptural Chrome Arches + Core Engineering Pillars */}
+        {/* Low-Poly Rotating Earth Stage + Core Engineering Pillars */}
         <div className={styles.splitGrid}>
           <figure className={styles.stageCol}>
             <div
@@ -200,6 +201,8 @@ export function Aspirations() {
 
               <div
                 id="aspirations-s5-stage"
+                data-cursor={s5ShaderVisible ? "earth-spin" : undefined}
+                aria-label="Interactive 3D low-poly planet Earth"
                 className={`${styles.stageAperture} ${
                   s5ShaderVisible ? styles.stageApertureShader : ""
                 }`}
@@ -208,7 +211,7 @@ export function Aspirations() {
                   className={styles.stageFallback}
                   style={{ opacity: s5ShaderVisible ? 0 : 1 }}
                 >
-                  <ChromeArchesFallback />
+                  <LowPolyEarthFallback />
                 </div>
               </div>
             </div>

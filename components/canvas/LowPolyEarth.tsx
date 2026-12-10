@@ -90,15 +90,15 @@ function getBiomeBaseColor(biomeId: number): THREE.Color {
 function getBiomeElevation(biomeId: number): number {
   switch (biomeId) {
     case EARTH_BIOME_IDS.ICE:
-      return 1.028;
-    case EARTH_BIOME_IDS.MOUNTAIN:
-      return 1.032;
-    case EARTH_BIOME_IDS.SAND:
       return 1.02;
+    case EARTH_BIOME_IDS.MOUNTAIN:
+      return 1.022;
+    case EARTH_BIOME_IDS.SAND:
+      return 1.014;
     case EARTH_BIOME_IDS.GRASS:
     case EARTH_BIOME_IDS.FOREST:
     case EARTH_BIOME_IDS.TUNDRA:
-      return 1.018;
+      return 1.012;
     default:
       return 1.0;
   }
@@ -198,6 +198,7 @@ function buildGlobeGeometry(lod: EarthLodPayload): THREE.BufferGeometry {
     kA: string;
     kB: string;
     landCenter: [number, number, number];
+    biome: number;
   }> = [];
 
   for (const entries of edgeAdjacentFaces.values()) {
@@ -220,13 +221,13 @@ function buildGlobeGeometry(lod: EarthLodPayload): THREE.BufferGeometry {
       kA: landEntry.kA,
       kB: landEntry.kB,
       landCenter: lc,
+      biome: biomes[landEntry.faceIdx],
     });
   }
 
   const totalTriangles = faceCount + cliffEdges.length * 2;
   const outPositions = new Float32Array(totalTriangles * 9);
   const outColors = new Float32Array(totalTriangles * 9);
-  const cliffBaseColor = new THREE.Color(EARTH_PALETTE.earthBrown);
   const tempColor = new THREE.Color();
 
   let pPtr = 0;
@@ -271,13 +272,19 @@ function buildGlobeGeometry(lod: EarthLodPayload): THREE.BufferGeometry {
     const displaced = verts.map((v, idx) => (isLand ? getLandPos(keys[idx], v) : getSeaPos(keys[idx], v)));
 
     tempColor.copy(getBiomeBaseColor(biome));
-    const jitterAmt = isLand ? (seed - 0.5) * 0.095 : (seed - 0.5) * 0.075;
-    tempColor.offsetHSL((seed - 0.5) * 0.015, 0.02, jitterAmt);
+    const isUniformSurface =
+      biome === EARTH_BIOME_IDS.ICE || biome === EARTH_BIOME_IDS.SAND;
+    const jitterAmt = isUniformSurface
+      ? (seed - 0.5) * 0.018
+      : isLand
+        ? (seed - 0.5) * 0.036
+        : (seed - 0.5) * 0.026;
+    tempColor.offsetHSL((seed - 0.5) * 0.008, 0.015, jitterAmt);
 
     pushTri(displaced[0], displaced[1], displaced[2], tempColor);
   }
 
-  // Emit watertight coastal cliff wall triangles (outward winding verified away from land face interior)
+  // Emit watertight coastal cliff wall triangles tinted from adjacent land biome
   const tmpAB = new THREE.Vector3();
   const tmpAC = new THREE.Vector3();
   const tmpCross = new THREE.Vector3();
@@ -299,7 +306,9 @@ function buildGlobeGeometry(lod: EarthLodPayload): THREE.BufferGeometry {
     tmpAC.set(sB[0] - lA[0], sB[1] - lA[1], sB[2] - lA[2]);
     tmpCross.crossVectors(tmpAB, tmpAC);
 
-    tempColor.copy(cliffBaseColor).offsetHSL(0, 0, (deterministicHash(i * 4.3) - 0.5) * 0.08);
+    tempColor
+      .copy(getBiomeBaseColor(ce.biome))
+      .offsetHSL(0, -0.06, -0.10 + (deterministicHash(i * 4.3) - 0.5) * 0.03);
     if (tmpCross.dot(tmpOutDir) >= 0) {
       pushTri(lA, lB, sB, tempColor);
       pushTri(lA, sB, sA, tempColor);
@@ -345,26 +354,27 @@ function mergePartGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeometr
   return merged;
 }
 
-/** Cute 2-tier 6-sided low-poly evergreen cone geometry matching the reference poster. */
+/** Cute plump 2-tier 6-sided low-poly evergreen cone geometry matching the reference poster. */
 function buildPineTreeGeometry(): THREE.BufferGeometry {
-  const lower = new THREE.ConeGeometry(0.0155, 0.036, 6);
-  lower.translate(0, 0.016, 0);
-  const upper = new THREE.ConeGeometry(0.0115, 0.030, 6);
+  const lower = new THREE.ConeGeometry(0.0205, 0.032, 6);
+  lower.translate(0, 0.015, 0);
+  const upper = new THREE.ConeGeometry(0.0155, 0.028, 6);
   upper.rotateY(Math.PI / 6);
-  upper.translate(0, 0.034, 0);
+  upper.translate(0, 0.031, 0);
   return mergePartGeometries([lower, upper]);
 }
 
-/** Fluffy low-poly 4-puff cloud cluster template oriented flat along XZ tangent plane. */
+/** Soft chunky low-poly pillow cloud cluster (`detail=1` 80-tri bumps, never spiky). */
 function buildCloudClusterGeometry(): THREE.BufferGeometry {
   const puffs = [
-    { pos: [0, 0.012, 0] as const, scale: [0.056, 0.034, 0.042] as const, rot: 0.2 },
-    { pos: [-0.044, 0.002, 0.006] as const, scale: [0.040, 0.024, 0.032] as const, rot: 0.8 },
-    { pos: [0.045, 0.004, -0.005] as const, scale: [0.042, 0.025, 0.033] as const, rot: 1.4 },
-    { pos: [0.012, 0.016, 0.024] as const, scale: [0.034, 0.024, 0.028] as const, rot: 2.1 },
+    { pos: [0, 0.008, 0] as const, scale: [0.068, 0.030, 0.044] as const, rot: 0.25 },
+    { pos: [-0.048, 0.002, 0.004] as const, scale: [0.046, 0.022, 0.034] as const, rot: 0.85 },
+    { pos: [0.049, 0.003, -0.003] as const, scale: [0.048, 0.023, 0.035] as const, rot: 1.45 },
+    { pos: [0.014, 0.012, 0.022] as const, scale: [0.040, 0.022, 0.030] as const, rot: 2.05 },
+    { pos: [-0.016, 0.010, -0.018] as const, scale: [0.038, 0.020, 0.028] as const, rot: 2.75 },
   ];
   const parts = puffs.map((p) => {
-    const g = new THREE.IcosahedronGeometry(1, 0);
+    const g = new THREE.IcosahedronGeometry(1, 1);
     g.rotateY(p.rot);
     g.scale(p.scale[0], p.scale[1], p.scale[2]);
     g.translate(p.pos[0], p.pos[1], p.pos[2]);
@@ -374,16 +384,11 @@ function buildCloudClusterGeometry(): THREE.BufferGeometry {
 }
 
 const RIM_VERT = `
-varying vec3 vWorldNormal;
-varying vec3 vViewNormal;
-varying vec3 vViewPos;
+varying vec2 vLocalPos;
 
 void main() {
-  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-  vViewPos = -mvPos.xyz;
-  vViewNormal = normalize(normalMatrix * normal);
-  vWorldNormal = normalize(mat3(modelMatrix) * normal);
-  gl_Position = projectionMatrix * mvPos;
+  vLocalPos = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
 
@@ -392,20 +397,18 @@ uniform vec3 uSunDir;
 uniform vec3 uRimColor;
 uniform float uRimIntensity;
 
-varying vec3 vWorldNormal;
-varying vec3 vViewNormal;
-varying vec3 vViewPos;
+varying vec2 vLocalPos;
 
 void main() {
-  vec3 Nv = normalize(vViewNormal);
-  vec3 V = normalize(vViewPos);
-  // On BackSide sphere just outside Earth radius: dot(-Nv, V) approaches 0 right along outer limb
-  float edge = clamp(1.0 - abs(dot(Nv, V)), 0.0, 1.0);
-  float rimGlow = pow(edge, 3.0);
-  float sunLit = smoothstep(-0.12, 0.72, dot(normalize(vWorldNormal), normalize(uSunDir)));
-  float alpha = rimGlow * sunLit * uRimIntensity;
-  if (alpha <= 0.004) discard;
-  gl_FragColor = vec4(uRimColor, min(alpha, 0.65));
+  float r = length(vLocalPos);
+  if (r < 0.94 || r > 1.35) discard;
+  float distOut = max(0.0, r - 0.985);
+  float glow = exp(-distOut * 14.0) * smoothstep(1.34, 1.01, r);
+  vec2 sun2D = normalize(uSunDir.xy + vec2(0.0001, 0.0));
+  float sunAlign = smoothstep(-0.22, 0.85, dot(normalize(vLocalPos), sun2D));
+  float alpha = glow * sunAlign * uRimIntensity * 0.72;
+  if (alpha <= 0.003) discard;
+  gl_FragColor = vec4(uRimColor, min(alpha, 0.55));
 }
 `;
 
@@ -462,6 +465,7 @@ export function LowPolyEarth({
   const ambientLightRef = useRef<THREE.AmbientLight>(null);
   const starFieldGroupRef = useRef<THREE.Group>(null);
   const starMatRef = useRef<THREE.ShaderMaterial>(null);
+  const rimMeshRef = useRef<THREE.Mesh>(null);
   const rimMatRef = useRef<THREE.ShaderMaterial>(null);
   const cardBackdropRef = useRef<THREE.Mesh>(null);
   const anchorElRef = useRef<HTMLElement | null>(null);
@@ -485,6 +489,11 @@ export function LowPolyEarth({
 
   const dragStateRef = useRef({
     dragging: false,
+    pointerId: -1,
+    pointerType: "mouse",
+    axisLock: "none" as "none" | "spin" | "scroll",
+    startX: 0,
+    startY: 0,
     lastX: 0,
     lastY: 0,
     hovering: false,
@@ -512,9 +521,9 @@ export function LowPolyEarth({
     const tmp = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (deterministicHash(i * 3.1 + 1) - 0.5) * 0.98;
-      pos[i * 3 + 1] = (deterministicHash(i * 3.7 + 2) - 0.5) * 0.98;
-      pos[i * 3 + 2] = -deterministicHash(i * 4.3 + 3) * 0.18;
+      pos[i * 3] = (deterministicHash(i * 3.1 + 1) - 0.5) * 0.94;
+      pos[i * 3 + 1] = (deterministicHash(i * 3.7 + 2) - 0.5) * 0.94;
+      pos[i * 3 + 2] = -deterministicHash(i * 4.3 + 3) * 0.16;
 
       const sizeSeed = deterministicHash(i * 5.9 + 4);
       sizes[i] = sizeSeed > 0.9 ? 2.4 : sizeSeed > 0.55 ? 1.75 : 1.2;
@@ -620,44 +629,76 @@ export function LowPolyEarth({
     }
   }, [lodData]);
 
-  // Attach interactive drag-to-spin (pointer + passive horizontal touch without blocking scroll)
+  // Attach interactive drag-to-spin (mouse/pen + horizontal touch swipe that never blocks page scroll)
   useEffect(() => {
     const targetEl = viewportSelector
       ? document.querySelector<HTMLElement>(viewportSelector)
       : window;
-    if (!targetEl || reducedMotion) return;
+    if (!targetEl || reducedMotion || !visible) return;
+
+    const dragState = dragStateRef.current;
 
     const onPointerEnter = () => {
-      dragStateRef.current.hovering = true;
+      dragState.hovering = true;
     };
     const onPointerLeave = () => {
-      dragStateRef.current.hovering = false;
-      dragStateRef.current.dragging = false;
+      dragState.hovering = false;
+      dragState.dragging = false;
+      dragState.axisLock = "none";
+      dragState.pointerId = -1;
     };
     const onPointerDown = (e: Event) => {
       const pe = e as PointerEvent;
       if (pe.pointerType === "mouse" && pe.button !== 0) return;
-      dragStateRef.current.dragging = true;
-      dragStateRef.current.lastX = pe.clientX;
-      dragStateRef.current.lastY = pe.clientY;
+      dragState.dragging = true;
+      dragState.pointerId = pe.pointerId;
+      dragState.pointerType = pe.pointerType || "mouse";
+      dragState.axisLock = dragState.pointerType === "touch" ? "none" : "spin";
+      dragState.startX = pe.clientX;
+      dragState.startY = pe.clientY;
+      dragState.lastX = pe.clientX;
+      dragState.lastY = pe.clientY;
     };
     const onPointerMove = (e: Event) => {
-      if (!dragStateRef.current.dragging) return;
+      if (!dragState.dragging) return;
       const pe = e as PointerEvent;
-      const dx = pe.clientX - dragStateRef.current.lastX;
-      const dy = pe.clientY - dragStateRef.current.lastY;
-      dragStateRef.current.lastX = pe.clientX;
-      dragStateRef.current.lastY = pe.clientY;
+      if (dragState.pointerId !== -1 && pe.pointerId !== dragState.pointerId) return;
+
+      if (dragState.axisLock === "scroll") return;
+      if (dragState.axisLock === "none") {
+        const totalDx = Math.abs(pe.clientX - dragState.startX);
+        const totalDy = Math.abs(pe.clientY - dragState.startY);
+        if (totalDx < 5 && totalDy < 5) return;
+        if (totalDy > totalDx * 1.1) {
+          dragState.axisLock = "scroll";
+          dragState.dragging = false;
+          return;
+        }
+        dragState.axisLock = "spin";
+        dragState.lastX = pe.clientX;
+        dragState.lastY = pe.clientY;
+        return;
+      }
+
+      const dx = pe.clientX - dragState.lastX;
+      const dy = pe.clientY - dragState.lastY;
+      dragState.lastX = pe.clientX;
+      dragState.lastY = pe.clientY;
 
       const deltaYaw = dx * 0.0085;
-      const deltaPitch = dy * 0.0065;
+      const deltaPitch = dragState.pointerType === "touch" ? 0 : dy * 0.0065;
       spinOffsetRef.current += deltaYaw;
       dragPitchRef.current = THREE.MathUtils.clamp(dragPitchRef.current + deltaPitch, -0.45, 0.45);
       dragVelYawRef.current = THREE.MathUtils.clamp(dx * 0.14, -4.5, 4.5);
-      dragVelPitchRef.current = THREE.MathUtils.clamp(dy * 0.09, -2.5, 2.5);
+      dragVelPitchRef.current =
+        dragState.pointerType === "touch" ? 0 : THREE.MathUtils.clamp(dy * 0.09, -2.5, 2.5);
     };
-    const onPointerUp = () => {
-      dragStateRef.current.dragging = false;
+    const onPointerUp = (e: Event) => {
+      const pe = e as PointerEvent;
+      if (dragState.pointerId !== -1 && pe.pointerId !== dragState.pointerId) return;
+      dragState.dragging = false;
+      dragState.axisLock = "none";
+      dragState.pointerId = -1;
     };
 
     targetEl.addEventListener("pointerenter", onPointerEnter, { passive: true });
@@ -668,6 +709,10 @@ export function LowPolyEarth({
     window.addEventListener("pointercancel", onPointerUp, { passive: true });
 
     return () => {
+      dragState.dragging = false;
+      dragState.hovering = false;
+      dragState.axisLock = "none";
+      dragState.pointerId = -1;
       targetEl.removeEventListener("pointerenter", onPointerEnter);
       targetEl.removeEventListener("pointerleave", onPointerLeave);
       targetEl.removeEventListener("pointerdown", onPointerDown);
@@ -675,7 +720,7 @@ export function LowPolyEarth({
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
     };
-  }, [viewportSelector, reducedMotion]);
+  }, [viewportSelector, reducedMotion, visible]);
 
   // Clean GPU resource disposal on unmount
   useEffect(() => {
@@ -765,15 +810,18 @@ export function LowPolyEarth({
     const compensatePitch = viewportSelector ? Math.atan2(worldY, camZ) * 0.55 : 0;
 
     // 2. Fit dark card backdrop (#030407) & twinkling stars cleanly at z = -1.35 behind globe
+    // Offset backdrop center radially by (perspectiveExpand - 1) so off-axis left column projects identically to z=0.
     const backZ = -1.35;
     const perspectiveExpand = (camZ - backZ) / camZ;
+    const backOffsetX = viewportSelector ? worldX * (perspectiveExpand - 1) : 0;
+    const backOffsetY = viewportSelector ? worldY * (perspectiveExpand - 1) : 0;
     if (cardBackdropRef.current && starFieldGroupRef.current) {
-      const bgW = cardW * perspectiveExpand;
-      const bgH = cardH * perspectiveExpand;
-      cardBackdropRef.current.position.set(0, 0, backZ);
+      const bgW = cardW * perspectiveExpand * 0.996;
+      const bgH = cardH * perspectiveExpand * 0.996;
+      cardBackdropRef.current.position.set(backOffsetX, backOffsetY, backZ);
       cardBackdropRef.current.scale.set(bgW, bgH, 1);
 
-      starFieldGroupRef.current.position.set(0, 0, backZ + 0.04);
+      starFieldGroupRef.current.position.set(backOffsetX, backOffsetY, backZ + 0.04);
       starFieldGroupRef.current.scale.set(bgW, bgH, 1);
     }
 
@@ -799,8 +847,8 @@ export function LowPolyEarth({
     }
 
     // 4. Key sunlight from RIGHT + cool navy shadow fill + warm Fresnel rim uniform
-    const azDeg = labOverrides?.lightAzimuthDeg ?? 18;
-    const elDeg = labOverrides?.lightElevationDeg ?? 20;
+    const azDeg = labOverrides?.lightAzimuthDeg ?? 32;
+    const elDeg = labOverrides?.lightElevationDeg ?? 22;
     const azRad = THREE.MathUtils.degToRad(azDeg);
     const elRad = THREE.MathUtils.degToRad(elDeg);
     const lx = Math.cos(elRad) * Math.cos(azRad);
@@ -809,15 +857,15 @@ export function LowPolyEarth({
 
     if (keyLightRef.current) {
       keyLightRef.current.position.set(lx * 6.0, ly * 6.0, lz * 6.0);
-      keyLightRef.current.intensity = labOverrides?.lightIntensity ?? 3.15;
+      keyLightRef.current.intensity = labOverrides?.lightIntensity ?? 3.55;
     }
     if (ambientLightRef.current) {
-      ambientLightRef.current.intensity = labOverrides?.ambientIntensity ?? 0.56;
+      ambientLightRef.current.intensity = labOverrides?.ambientIntensity ?? 0.92;
     }
     if (rimMatRef.current) {
       const ru = rimMatRef.current.uniforms;
       (ru.uSunDir.value as THREE.Vector3).set(lx, ly, lz).normalize();
-      ru.uRimIntensity.value = labOverrides?.rimIntensity ?? 0.52;
+      ru.uRimIntensity.value = labOverrides?.rimIntensity ?? 0.5;
     }
 
     // 5. Constant West -> East rotation + pointer hover tilt + drag inertia
@@ -858,9 +906,9 @@ export function LowPolyEarth({
       1 - Math.exp(-5 * clampedDelta)
     );
 
-    const overheadPitch = THREE.MathUtils.degToRad(labOverrides?.overheadPitchDeg ?? 16);
-    const axialTilt = THREE.MathUtils.degToRad(labOverrides?.axialTiltDeg ?? 15);
-    const initYaw = THREE.MathUtils.degToRad(labOverrides?.initialYawDeg ?? -4);
+    const overheadPitch = THREE.MathUtils.degToRad(labOverrides?.overheadPitchDeg ?? 32);
+    const axialTilt = THREE.MathUtils.degToRad(labOverrides?.axialTiltDeg ?? 10);
+    const initYaw = THREE.MathUtils.degToRad(labOverrides?.initialYawDeg ?? 12);
 
     spinGroup.parent!.rotation.set(
       overheadPitch + compensatePitch + hoverTiltRef.current.y + dragPitchRef.current,
@@ -868,6 +916,9 @@ export function LowPolyEarth({
       -axialTilt * 0.45
     );
     spinGroup.parent!.scale.setScalar(globeScale * entranceScaleRef.current);
+    if (rimMeshRef.current) {
+      rimMeshRef.current.scale.setScalar(globeScale * entranceScaleRef.current);
+    }
 
     spinGroup.rotation.y = initYaw + spinOffsetRef.current;
 
@@ -899,19 +950,33 @@ export function LowPolyEarth({
       <ambientLight
         ref={ambientLightRef}
         color={EARTH_PALETTE.ambientNight}
-        intensity={0.56}
+        intensity={0.92}
         visible={visible}
       />
       <hemisphereLight
-        args={["#3B5CA8", "#0A1433", 0.34]}
+        args={["#5C8AE0", "#132D6B", 0.50]}
         visible={visible}
       />
       <directionalLight
         ref={keyLightRef}
         color={EARTH_PALETTE.sunWarm}
-        intensity={3.15}
+        intensity={3.55}
         visible={visible}
       />
+
+      {/* Subtle warm sunlight atmospheric corona behind the sunlit limb (no dark halo ring) */}
+      <mesh ref={rimMeshRef} position={[0, 0, -0.02]} frustumCulled={false}>
+        <planeGeometry args={[2.72, 2.72]} />
+        <shaderMaterial
+          ref={rimMatRef}
+          vertexShader={RIM_VERT}
+          fragmentShader={RIM_FRAG}
+          uniforms={rimUniforms}
+          transparent
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
 
       {/* Tilted Earth pivot */}
       <group>
@@ -927,7 +992,11 @@ export function LowPolyEarth({
             args={[treeGeo, undefined, lodData.treeCount]}
             frustumCulled={false}
           >
-            <meshLambertMaterial flatShading />
+            <meshLambertMaterial
+              flatShading
+              emissive="#092114"
+              emissiveIntensity={0.35}
+            />
           </instancedMesh>
 
           {/* Drifting white flat-shaded cloud clusters */}
@@ -937,25 +1006,15 @@ export function LowPolyEarth({
               args={[cloudGeo, undefined, lodData.cloudCount]}
               frustumCulled={false}
             >
-              <meshLambertMaterial color={EARTH_PALETTE.cloud} flatShading />
+              <meshLambertMaterial
+                color={EARTH_PALETTE.cloud}
+                flatShading
+                emissive="#1D3668"
+                emissiveIntensity={0.42}
+              />
             </instancedMesh>
           </group>
         </group>
-
-        {/* Subtle warm sunlight limb glow on the lit right edge (zero rays or flares) */}
-        <mesh frustumCulled={false}>
-          <sphereGeometry args={[1.045, 48, 32]} />
-          <shaderMaterial
-            ref={rimMatRef}
-            vertexShader={RIM_VERT}
-            fragmentShader={RIM_FRAG}
-            uniforms={rimUniforms}
-            transparent
-            depthWrite={false}
-            side={THREE.BackSide}
-            blending={THREE.AdditiveBlending}
-          />
-        </mesh>
       </group>
     </group>
   );
