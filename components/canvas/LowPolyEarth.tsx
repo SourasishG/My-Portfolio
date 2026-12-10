@@ -384,16 +384,11 @@ function buildCloudClusterGeometry(): THREE.BufferGeometry {
 }
 
 const RIM_VERT = `
-varying vec3 vWorldNormal;
-varying vec3 vViewNormal;
-varying vec3 vViewPos;
+varying vec2 vLocalPos;
 
 void main() {
-  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-  vViewPos = -mvPos.xyz;
-  vViewNormal = normalize(normalMatrix * normal);
-  vWorldNormal = normalize(mat3(modelMatrix) * normal);
-  gl_Position = projectionMatrix * mvPos;
+  vLocalPos = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
 
@@ -402,20 +397,18 @@ uniform vec3 uSunDir;
 uniform vec3 uRimColor;
 uniform float uRimIntensity;
 
-varying vec3 vWorldNormal;
-varying vec3 vViewNormal;
-varying vec3 vViewPos;
+varying vec2 vLocalPos;
 
 void main() {
-  vec3 Nv = normalize(vViewNormal);
-  vec3 V = normalize(vViewPos);
-  // Tight limb glow strictly on sunlit side (eliminates bottom/shadow halo)
-  float edge = clamp(1.0 - abs(dot(Nv, V)), 0.0, 1.0);
-  float rimGlow = pow(edge, 3.8);
-  float sunLit = smoothstep(0.28, 0.86, dot(normalize(vWorldNormal), normalize(uSunDir)));
-  float alpha = rimGlow * sunLit * uRimIntensity;
-  if (alpha <= 0.005) discard;
-  gl_FragColor = vec4(uRimColor, min(alpha, 0.58));
+  float r = length(vLocalPos);
+  if (r < 0.94 || r > 1.35) discard;
+  float distOut = max(0.0, r - 0.985);
+  float glow = exp(-distOut * 14.0) * smoothstep(1.34, 1.01, r);
+  vec2 sun2D = normalize(uSunDir.xy + vec2(0.0001, 0.0));
+  float sunAlign = smoothstep(-0.22, 0.85, dot(normalize(vLocalPos), sun2D));
+  float alpha = glow * sunAlign * uRimIntensity * 0.72;
+  if (alpha <= 0.003) discard;
+  gl_FragColor = vec4(uRimColor, min(alpha, 0.55));
 }
 `;
 
@@ -472,6 +465,7 @@ export function LowPolyEarth({
   const ambientLightRef = useRef<THREE.AmbientLight>(null);
   const starFieldGroupRef = useRef<THREE.Group>(null);
   const starMatRef = useRef<THREE.ShaderMaterial>(null);
+  const rimMeshRef = useRef<THREE.Mesh>(null);
   const rimMatRef = useRef<THREE.ShaderMaterial>(null);
   const cardBackdropRef = useRef<THREE.Mesh>(null);
   const anchorElRef = useRef<HTMLElement | null>(null);
@@ -878,6 +872,9 @@ export function LowPolyEarth({
       -axialTilt * 0.45
     );
     spinGroup.parent!.scale.setScalar(globeScale * entranceScaleRef.current);
+    if (rimMeshRef.current) {
+      rimMeshRef.current.scale.setScalar(globeScale * entranceScaleRef.current);
+    }
 
     spinGroup.rotation.y = initYaw + spinOffsetRef.current;
 
@@ -923,6 +920,20 @@ export function LowPolyEarth({
         visible={visible}
       />
 
+      {/* Subtle warm sunlight atmospheric corona behind the sunlit limb (no dark halo ring) */}
+      <mesh ref={rimMeshRef} position={[0, 0, -0.02]} frustumCulled={false}>
+        <planeGeometry args={[2.72, 2.72]} />
+        <shaderMaterial
+          ref={rimMatRef}
+          vertexShader={RIM_VERT}
+          fragmentShader={RIM_FRAG}
+          uniforms={rimUniforms}
+          transparent
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+
       {/* Tilted Earth pivot */}
       <group>
         <group ref={planetSpinGroupRef}>
@@ -960,21 +971,6 @@ export function LowPolyEarth({
             </instancedMesh>
           </group>
         </group>
-
-        {/* Subtle warm sunlight limb glow on the lit right edge (zero rays or flares) */}
-        <mesh frustumCulled={false}>
-          <sphereGeometry args={[1.036, 48, 32]} />
-          <shaderMaterial
-            ref={rimMatRef}
-            vertexShader={RIM_VERT}
-            fragmentShader={RIM_FRAG}
-            uniforms={rimUniforms}
-            transparent
-            depthWrite={false}
-            side={THREE.BackSide}
-            blending={THREE.AdditiveBlending}
-          />
-        </mesh>
       </group>
     </group>
   );

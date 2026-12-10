@@ -88,7 +88,7 @@ function EarthLabInteractive() {
           CLOUDS (INSTANCED): <span className={styles.hudAccent}>{controls.cloudCount}</span>
         </span>
         <span className={styles.hudPill}>
-          DRAW CALLS: <span className={styles.hudAccent}>5 (backdrop + stars + globe + trees + clouds/rim)</span>
+          DRAW CALLS: <span className={styles.hudAccent}>6 (backdrop + stars + corona + globe + trees + clouds)</span>
         </span>
       </div>
 
