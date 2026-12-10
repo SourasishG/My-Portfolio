@@ -50,18 +50,18 @@ export function CanvasPortal() {
       setReadyToMount(true);
     };
 
+    const onScrollMount = () => {
+      if (window.scrollY > 4) {
+        mountNow();
+      }
+    };
+
     const cleanupListeners = () => {
       window.removeEventListener("pointermove", mountNow);
       window.removeEventListener("wheel", mountNow);
       window.removeEventListener("keydown", mountNow);
       window.removeEventListener("touchstart", mountNow);
-      window.removeEventListener("scroll", onMobileScroll);
-    };
-
-    const onMobileScroll = () => {
-      if (window.scrollY > 4) {
-        mountNow();
-      }
+      window.removeEventListener("scroll", onScrollMount);
     };
 
     if (isMobileViewport) {
@@ -71,17 +71,23 @@ export function CanvasPortal() {
         return;
       }
       window.addEventListener("touchstart", mountNow, { passive: true, once: true });
-      window.addEventListener("scroll", onMobileScroll, { passive: true });
+      window.addEventListener("scroll", onScrollMount, { passive: true });
       return () => {
         cancelled = true;
         cleanupListeners();
       };
     }
 
+    if (window.scrollY > 4) {
+      mountNow();
+      return;
+    }
+
     window.addEventListener("pointermove", mountNow, { passive: true, once: true });
     window.addEventListener("wheel", mountNow, { passive: true, once: true });
     window.addEventListener("keydown", mountNow, { passive: true, once: true });
     window.addEventListener("touchstart", mountNow, { passive: true, once: true });
+    window.addEventListener("scroll", onScrollMount, { passive: true });
 
     const scheduleIdle = () => {
       timeoutId = window.setTimeout(() => {
