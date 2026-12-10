@@ -14,10 +14,8 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { Leva, useControls } from "leva";
 import { ArrowLeft, Cpu, Eye, Layers, Sparkles } from "lucide-react";
 import { CanvasErrorBoundary } from "@/components/canvas/CanvasErrorBoundary";
-import {
-  ChromeArches,
-  ChromeArchesFallback,
-} from "@/components/canvas/ChromeArches";
+import { LowPolyEarth } from "@/components/canvas/LowPolyEarth";
+import { LowPolyEarthFallback } from "@/components/canvas/fallbacks";
 import {
   ContourSphere,
   ContourSphereFallback,
@@ -211,13 +209,11 @@ function ShaderLabInteractive() {
     accentColor: "#FF5B1F",
   }));
 
-  const [s5Values] = useControls("S5 — Chrome Fluid Arches", () => ({
-    scrollSection: { value: 0.38, min: 0.0, max: 1.0, step: 0.02 },
-    roughness: { value: 0.08, min: 0.02, max: 0.45, step: 0.01 },
-    metalness: { value: 1.0, min: 0.5, max: 1.0, step: 0.02 },
-    rippleAmp: { value: 0.048, min: 0.0, max: 0.14, step: 0.004 },
-    envIntensity: { value: 1.45, min: 0.4, max: 2.5, step: 0.05 },
-    chromeTint: "#E8EDF5",
+  const [s5Values] = useControls("S5 — Low-Poly Earth", () => ({
+    rotationSpeed: { value: 0.14, min: 0.0, max: 0.45, step: 0.01 },
+    lightIntensity: { value: 3.55, min: 0.5, max: 6.0, step: 0.05 },
+    ambientIntensity: { value: 0.92, min: 0.0, max: 2.5, step: 0.02 },
+    rimIntensity: { value: 0.5, min: 0.0, max: 1.5, step: 0.02 },
   }));
 
   const [s4Values] = useControls("S4 — Chromatic Glass", () => ({
@@ -346,10 +342,10 @@ function ShaderLabInteractive() {
     }
     if (sceneMode === "s5") {
       return {
-        code: "S5 // CHROME FLUID ARCHES",
-        budget: "4 Catmull-Rom Tube Arches · Procedural PMREM Studio Env",
+        code: "S5 // LOW-POLY PLANET EARTH",
+        budget: "8k Faces (Desktop) · 302 Pine Trees + 22 Clouds (Instanced)",
         summary:
-          "Reflective brushed-chrome MeshPhysicalMaterial arches (metalness 1.0, roughness 0.08) with GPU harmonic vertex ripple pivoting smoothly along a scroll-driven camera arc.",
+          "Flat-shaded Natural Earth biome icosphere with watertight coastal cliffs, instanced evergreen cones and pillow clouds, sunlit additive corona, and drag-to-spin inertia.",
       };
     }
     if (sceneMode === "s4") {
@@ -417,7 +413,7 @@ function ShaderLabInteractive() {
       </div>
     ) : sceneMode === "s5" ? (
       <div style={{ width: "min(76vw, 680px)", aspectRatio: "4 / 3" }}>
-        <ChromeArchesFallback />
+        <LowPolyEarthFallback />
       </div>
     ) : sceneMode === "s4" ? (
       <div style={{ width: "min(72vw, 480px)", aspectRatio: "1 / 1" }}>
@@ -529,7 +525,7 @@ function ShaderLabInteractive() {
               className={`${styles.segBtn} ${sceneMode === "s5" ? styles.active : ""}`}
               onClick={() => setSceneMode("s5")}
             >
-              S5 Arches
+              S5 Earth
             </button>
             <button
               type="button"
@@ -744,18 +740,16 @@ function ShaderLabInteractive() {
               )}
 
               {sceneMode === "s5" && (
-                <ChromeArches
+                <LowPolyEarth
                   tier={effectiveTier}
                   isMobile={isMobilePreset}
                   visible
                   reducedMotion={effectiveReducedMotion}
                   labOverrides={{
-                    scrollSection: s5Values.scrollSection,
-                    roughness: s5Values.roughness,
-                    metalness: s5Values.metalness,
-                    rippleAmp: s5Values.rippleAmp,
-                    envIntensity: s5Values.envIntensity,
-                    chromeTint: s5Values.chromeTint,
+                    rotationSpeed: s5Values.rotationSpeed,
+                    lightIntensity: s5Values.lightIntensity,
+                    ambientIntensity: s5Values.ambientIntensity,
+                    rimIntensity: s5Values.rimIntensity,
                   }}
                 />
               )}

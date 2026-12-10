@@ -27,7 +27,6 @@ interface SceneState {
   projectShaderReady: boolean;
   portraitDissolveReady: boolean;
   velocityShaderReady: boolean;
-  chromeArchesReady: boolean;
   earthReady: boolean;
   glassObjectReady: boolean;
   aspirationsProgress: number; // 0..1 across Section 07 Aspirations scroll arc
@@ -51,7 +50,6 @@ interface SceneState {
   setProjectShaderReady: (ready: boolean) => void;
   setPortraitDissolveReady: (ready: boolean) => void;
   setVelocityShaderReady: (ready: boolean) => void;
-  setChromeArchesReady: (ready: boolean) => void;
   setEarthReady: (ready: boolean) => void;
   setGlassObjectReady: (ready: boolean) => void;
   setAspirationsProgress: (progress: number) => void;
@@ -82,7 +80,6 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   projectShaderReady: false,
   portraitDissolveReady: false,
   velocityShaderReady: false,
-  chromeArchesReady: false,
   earthReady: false,
   glassObjectReady: false,
   aspirationsProgress: 0,
@@ -147,12 +144,6 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   setVelocityShaderReady: (velocityShaderReady) => {
     if (get().velocityShaderReady !== velocityShaderReady) {
       set({ velocityShaderReady });
-    }
-  },
-
-  setChromeArchesReady: (chromeArchesReady) => {
-    if (get().chromeArchesReady !== chromeArchesReady) {
-      set({ chromeArchesReady });
     }
   },
 
