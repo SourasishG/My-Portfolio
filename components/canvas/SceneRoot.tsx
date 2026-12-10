@@ -22,8 +22,8 @@ const DynamicProjectReveal = dynamic(
   () => import("@/components/canvas/ProjectReveal").then((m) => m.ProjectReveal),
   { ssr: false }
 );
-const DynamicChromeArches = dynamic(
-  () => import("@/components/canvas/ChromeArches").then((m) => m.ChromeArches),
+const DynamicLowPolyEarth = dynamic(
+  () => import("@/components/canvas/LowPolyEarth").then((m) => m.LowPolyEarth),
   { ssr: false }
 );
 const DynamicHeroBlob = dynamic(
@@ -70,6 +70,7 @@ export function SceneRoot() {
   const setUseStaticFallback = useSceneStore((s) => s.setUseStaticFallback);
   const setCanvasReady = useSceneStore((s) => s.setCanvasReady);
   const setPortraitDissolveReady = useSceneStore((s) => s.setPortraitDissolveReady);
+  const setEarthReady = useSceneStore((s) => s.setEarthReady);
 
   const [tabHidden, setTabHidden] = useState(false);
   const [heroInView, setHeroInView] = useState(true);
@@ -121,8 +122,9 @@ export function SceneRoot() {
     if (!shouldRenderCanvas) {
       setCanvasReady(false);
       setPortraitDissolveReady(false);
+      setEarthReady(false);
     }
-  }, [shouldRenderCanvas, setCanvasReady, setPortraitDissolveReady]);
+  }, [shouldRenderCanvas, setCanvasReady, setPortraitDissolveReady, setEarthReady]);
 
   useEffect(() => {
     const needsFallback =
@@ -208,8 +210,8 @@ export function SceneRoot() {
   const mountProjectReveal =
     isHomeRoute && isDesktop && (activeSection === "projects" || activeSection === "about" || activeSection === "toolkit");
 
-  const showChromeArches = isHomeRoute && activeSection === "aspirations";
-  const mountChromeArches =
+  const showLowPolyEarth = isHomeRoute && activeSection === "aspirations";
+  const mountLowPolyEarth =
     isHomeRoute && (activeSection === "aspirations" || activeSection === "beyond" || activeSection === "contact");
 
   const showContactBlob = isHomeRoute && activeSection === "contact";
@@ -284,6 +286,7 @@ export function SceneRoot() {
                   setWebglFailed(true);
                   useSceneStore.getState().setCanvasReady(false);
                   useSceneStore.getState().setPortraitDissolveReady(false);
+                  useSceneStore.getState().setEarthReady(false);
                 };
                 const onRestored = () => {
                   setWebglFailed(false);
@@ -332,14 +335,16 @@ export function SceneRoot() {
                 />
               )}
 
-              {/* S5 — Chrome Fluid Arches synced to Section 07 Aspirations aperture */}
-              {mountChromeArches && (
-                <DynamicChromeArches
+              {/* S5 — Rotating Low-Poly 3D Earth synced to Section 07 Aspirations aperture */}
+              {mountLowPolyEarth && (
+                <DynamicLowPolyEarth
                   tier={gpuProfile.tier}
                   isMobile={!isDesktop}
                   reducedMotion={reducedMotion}
-                  visible={showChromeArches}
+                  visible={showLowPolyEarth}
                   viewportSelector="#aspirations-s5-stage"
+                  onReady={() => setEarthReady(true)}
+                  onDispose={() => setEarthReady(false)}
                 />
               )}
 

@@ -489,6 +489,11 @@ export function LowPolyEarth({
 
   const dragStateRef = useRef({
     dragging: false,
+    pointerId: -1,
+    pointerType: "mouse",
+    axisLock: "none" as "none" | "spin" | "scroll",
+    startX: 0,
+    startY: 0,
     lastX: 0,
     lastY: 0,
     hovering: false,
@@ -516,9 +521,9 @@ export function LowPolyEarth({
     const tmp = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (deterministicHash(i * 3.1 + 1) - 0.5) * 0.98;
-      pos[i * 3 + 1] = (deterministicHash(i * 3.7 + 2) - 0.5) * 0.98;
-      pos[i * 3 + 2] = -deterministicHash(i * 4.3 + 3) * 0.18;
+      pos[i * 3] = (deterministicHash(i * 3.1 + 1) - 0.5) * 0.94;
+      pos[i * 3 + 1] = (deterministicHash(i * 3.7 + 2) - 0.5) * 0.94;
+      pos[i * 3 + 2] = -deterministicHash(i * 4.3 + 3) * 0.16;
 
       const sizeSeed = deterministicHash(i * 5.9 + 4);
       sizes[i] = sizeSeed > 0.9 ? 2.4 : sizeSeed > 0.55 ? 1.75 : 1.2;
@@ -624,44 +629,76 @@ export function LowPolyEarth({
     }
   }, [lodData]);
 
-  // Attach interactive drag-to-spin (pointer + passive horizontal touch without blocking scroll)
+  // Attach interactive drag-to-spin (mouse/pen + horizontal touch swipe that never blocks page scroll)
   useEffect(() => {
     const targetEl = viewportSelector
       ? document.querySelector<HTMLElement>(viewportSelector)
       : window;
-    if (!targetEl || reducedMotion) return;
+    if (!targetEl || reducedMotion || !visible) return;
+
+    const dragState = dragStateRef.current;
 
     const onPointerEnter = () => {
-      dragStateRef.current.hovering = true;
+      dragState.hovering = true;
     };
     const onPointerLeave = () => {
-      dragStateRef.current.hovering = false;
-      dragStateRef.current.dragging = false;
+      dragState.hovering = false;
+      dragState.dragging = false;
+      dragState.axisLock = "none";
+      dragState.pointerId = -1;
     };
     const onPointerDown = (e: Event) => {
       const pe = e as PointerEvent;
       if (pe.pointerType === "mouse" && pe.button !== 0) return;
-      dragStateRef.current.dragging = true;
-      dragStateRef.current.lastX = pe.clientX;
-      dragStateRef.current.lastY = pe.clientY;
+      dragState.dragging = true;
+      dragState.pointerId = pe.pointerId;
+      dragState.pointerType = pe.pointerType || "mouse";
+      dragState.axisLock = dragState.pointerType === "touch" ? "none" : "spin";
+      dragState.startX = pe.clientX;
+      dragState.startY = pe.clientY;
+      dragState.lastX = pe.clientX;
+      dragState.lastY = pe.clientY;
     };
     const onPointerMove = (e: Event) => {
-      if (!dragStateRef.current.dragging) return;
+      if (!dragState.dragging) return;
       const pe = e as PointerEvent;
-      const dx = pe.clientX - dragStateRef.current.lastX;
-      const dy = pe.clientY - dragStateRef.current.lastY;
-      dragStateRef.current.lastX = pe.clientX;
-      dragStateRef.current.lastY = pe.clientY;
+      if (dragState.pointerId !== -1 && pe.pointerId !== dragState.pointerId) return;
+
+      if (dragState.axisLock === "scroll") return;
+      if (dragState.axisLock === "none") {
+        const totalDx = Math.abs(pe.clientX - dragState.startX);
+        const totalDy = Math.abs(pe.clientY - dragState.startY);
+        if (totalDx < 5 && totalDy < 5) return;
+        if (totalDy > totalDx * 1.1) {
+          dragState.axisLock = "scroll";
+          dragState.dragging = false;
+          return;
+        }
+        dragState.axisLock = "spin";
+        dragState.lastX = pe.clientX;
+        dragState.lastY = pe.clientY;
+        return;
+      }
+
+      const dx = pe.clientX - dragState.lastX;
+      const dy = pe.clientY - dragState.lastY;
+      dragState.lastX = pe.clientX;
+      dragState.lastY = pe.clientY;
 
       const deltaYaw = dx * 0.0085;
-      const deltaPitch = dy * 0.0065;
+      const deltaPitch = dragState.pointerType === "touch" ? 0 : dy * 0.0065;
       spinOffsetRef.current += deltaYaw;
       dragPitchRef.current = THREE.MathUtils.clamp(dragPitchRef.current + deltaPitch, -0.45, 0.45);
       dragVelYawRef.current = THREE.MathUtils.clamp(dx * 0.14, -4.5, 4.5);
-      dragVelPitchRef.current = THREE.MathUtils.clamp(dy * 0.09, -2.5, 2.5);
+      dragVelPitchRef.current =
+        dragState.pointerType === "touch" ? 0 : THREE.MathUtils.clamp(dy * 0.09, -2.5, 2.5);
     };
-    const onPointerUp = () => {
-      dragStateRef.current.dragging = false;
+    const onPointerUp = (e: Event) => {
+      const pe = e as PointerEvent;
+      if (dragState.pointerId !== -1 && pe.pointerId !== dragState.pointerId) return;
+      dragState.dragging = false;
+      dragState.axisLock = "none";
+      dragState.pointerId = -1;
     };
 
     targetEl.addEventListener("pointerenter", onPointerEnter, { passive: true });
@@ -672,6 +709,10 @@ export function LowPolyEarth({
     window.addEventListener("pointercancel", onPointerUp, { passive: true });
 
     return () => {
+      dragState.dragging = false;
+      dragState.hovering = false;
+      dragState.axisLock = "none";
+      dragState.pointerId = -1;
       targetEl.removeEventListener("pointerenter", onPointerEnter);
       targetEl.removeEventListener("pointerleave", onPointerLeave);
       targetEl.removeEventListener("pointerdown", onPointerDown);
@@ -679,7 +720,7 @@ export function LowPolyEarth({
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
     };
-  }, [viewportSelector, reducedMotion]);
+  }, [viewportSelector, reducedMotion, visible]);
 
   // Clean GPU resource disposal on unmount
   useEffect(() => {
@@ -769,15 +810,18 @@ export function LowPolyEarth({
     const compensatePitch = viewportSelector ? Math.atan2(worldY, camZ) * 0.55 : 0;
 
     // 2. Fit dark card backdrop (#030407) & twinkling stars cleanly at z = -1.35 behind globe
+    // Offset backdrop center radially by (perspectiveExpand - 1) so off-axis left column projects identically to z=0.
     const backZ = -1.35;
     const perspectiveExpand = (camZ - backZ) / camZ;
+    const backOffsetX = viewportSelector ? worldX * (perspectiveExpand - 1) : 0;
+    const backOffsetY = viewportSelector ? worldY * (perspectiveExpand - 1) : 0;
     if (cardBackdropRef.current && starFieldGroupRef.current) {
-      const bgW = cardW * perspectiveExpand;
-      const bgH = cardH * perspectiveExpand;
-      cardBackdropRef.current.position.set(0, 0, backZ);
+      const bgW = cardW * perspectiveExpand * 0.996;
+      const bgH = cardH * perspectiveExpand * 0.996;
+      cardBackdropRef.current.position.set(backOffsetX, backOffsetY, backZ);
       cardBackdropRef.current.scale.set(bgW, bgH, 1);
 
-      starFieldGroupRef.current.position.set(0, 0, backZ + 0.04);
+      starFieldGroupRef.current.position.set(backOffsetX, backOffsetY, backZ + 0.04);
       starFieldGroupRef.current.scale.set(bgW, bgH, 1);
     }
 

@@ -178,7 +178,9 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  background-color: $ink;
+  background-color: #030407;
+  touch-action: pan-y;
+  user-select: none;
 }
 
 .stageApertureShader {

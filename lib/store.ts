@@ -28,6 +28,7 @@ interface SceneState {
   portraitDissolveReady: boolean;
   velocityShaderReady: boolean;
   chromeArchesReady: boolean;
+  earthReady: boolean;
   glassObjectReady: boolean;
   aspirationsProgress: number; // 0..1 across Section 07 Aspirations scroll arc
   toolkitAccentMix: number; // 0 ($cyan Core Stack) -> 1 ($violet Currently Exploring)
@@ -51,6 +52,7 @@ interface SceneState {
   setPortraitDissolveReady: (ready: boolean) => void;
   setVelocityShaderReady: (ready: boolean) => void;
   setChromeArchesReady: (ready: boolean) => void;
+  setEarthReady: (ready: boolean) => void;
   setGlassObjectReady: (ready: boolean) => void;
   setAspirationsProgress: (progress: number) => void;
   setToolkitVisual: (accentMix: number, pulse: number) => void;
@@ -81,6 +83,7 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   portraitDissolveReady: false,
   velocityShaderReady: false,
   chromeArchesReady: false,
+  earthReady: false,
   glassObjectReady: false,
   aspirationsProgress: 0,
   toolkitAccentMix: 0,
@@ -150,6 +153,12 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   setChromeArchesReady: (chromeArchesReady) => {
     if (get().chromeArchesReady !== chromeArchesReady) {
       set({ chromeArchesReady });
+    }
+  },
+
+  setEarthReady: (earthReady) => {
+    if (get().earthReady !== earthReady) {
+      set({ earthReady });
     }
   },
 
