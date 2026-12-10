@@ -275,11 +275,11 @@ function buildGlobeGeometry(lod: EarthLodPayload): THREE.BufferGeometry {
     const isUniformSurface =
       biome === EARTH_BIOME_IDS.ICE || biome === EARTH_BIOME_IDS.SAND;
     const jitterAmt = isUniformSurface
-      ? (seed - 0.5) * 0.025
+      ? (seed - 0.5) * 0.018
       : isLand
-        ? (seed - 0.5) * 0.055
-        : (seed - 0.5) * 0.042;
-    tempColor.offsetHSL((seed - 0.5) * 0.012, 0.02, jitterAmt);
+        ? (seed - 0.5) * 0.036
+        : (seed - 0.5) * 0.026;
+    tempColor.offsetHSL((seed - 0.5) * 0.008, 0.015, jitterAmt);
 
     pushTri(displaced[0], displaced[1], displaced[2], tempColor);
   }
@@ -809,8 +809,8 @@ export function LowPolyEarth({
     }
 
     // 4. Key sunlight from RIGHT + cool navy shadow fill + warm Fresnel rim uniform
-    const azDeg = labOverrides?.lightAzimuthDeg ?? 36;
-    const elDeg = labOverrides?.lightElevationDeg ?? 20;
+    const azDeg = labOverrides?.lightAzimuthDeg ?? 32;
+    const elDeg = labOverrides?.lightElevationDeg ?? 22;
     const azRad = THREE.MathUtils.degToRad(azDeg);
     const elRad = THREE.MathUtils.degToRad(elDeg);
     const lx = Math.cos(elRad) * Math.cos(azRad);
@@ -819,15 +819,15 @@ export function LowPolyEarth({
 
     if (keyLightRef.current) {
       keyLightRef.current.position.set(lx * 6.0, ly * 6.0, lz * 6.0);
-      keyLightRef.current.intensity = labOverrides?.lightIntensity ?? 3.35;
+      keyLightRef.current.intensity = labOverrides?.lightIntensity ?? 3.55;
     }
     if (ambientLightRef.current) {
-      ambientLightRef.current.intensity = labOverrides?.ambientIntensity ?? 1.08;
+      ambientLightRef.current.intensity = labOverrides?.ambientIntensity ?? 0.92;
     }
     if (rimMatRef.current) {
       const ru = rimMatRef.current.uniforms;
       (ru.uSunDir.value as THREE.Vector3).set(lx, ly, lz).normalize();
-      ru.uRimIntensity.value = labOverrides?.rimIntensity ?? 0.42;
+      ru.uRimIntensity.value = labOverrides?.rimIntensity ?? 0.36;
     }
 
     // 5. Constant West -> East rotation + pointer hover tilt + drag inertia
@@ -868,9 +868,9 @@ export function LowPolyEarth({
       1 - Math.exp(-5 * clampedDelta)
     );
 
-    const overheadPitch = THREE.MathUtils.degToRad(labOverrides?.overheadPitchDeg ?? 32);
-    const axialTilt = THREE.MathUtils.degToRad(labOverrides?.axialTiltDeg ?? 12);
-    const initYaw = THREE.MathUtils.degToRad(labOverrides?.initialYawDeg ?? 22);
+    const overheadPitch = THREE.MathUtils.degToRad(labOverrides?.overheadPitchDeg ?? 34);
+    const axialTilt = THREE.MathUtils.degToRad(labOverrides?.axialTiltDeg ?? 10);
+    const initYaw = THREE.MathUtils.degToRad(labOverrides?.initialYawDeg ?? 16);
 
     spinGroup.parent!.rotation.set(
       overheadPitch + compensatePitch + hoverTiltRef.current.y + dragPitchRef.current,
@@ -909,17 +909,17 @@ export function LowPolyEarth({
       <ambientLight
         ref={ambientLightRef}
         color={EARTH_PALETTE.ambientNight}
-        intensity={1.08}
+        intensity={0.92}
         visible={visible}
       />
       <hemisphereLight
-        args={["#5C8AE0", "#132D6B", 0.56]}
+        args={["#5C8AE0", "#132D6B", 0.50]}
         visible={visible}
       />
       <directionalLight
         ref={keyLightRef}
         color={EARTH_PALETTE.sunWarm}
-        intensity={3.35}
+        intensity={3.55}
         visible={visible}
       />
 

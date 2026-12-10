@@ -11,14 +11,14 @@ export const EARTH_BIOME_IDS = {
 } as const;
 
 export const EARTH_PALETTE = {
-  oceanDeep: "#0B469E",
-  oceanMid: "#1570CC",
-  oceanLight: "#22AEE8",
-  grass: "#5CBF3F",
-  forest: "#2E8F2E",
+  oceanDeep: "#0D48A1",
+  oceanMid: "#1466C2",
+  oceanLight: "#1E98D8",
+  grass: "#59BE3D",
+  forest: "#2C8E2C",
   tree: "#38BD38",
   treeDark: "#248728",
-  sand: "#D7B26E",
+  sand: "#DDB673",
   mountain: "#8C6E45",
   earthBrown: "#7C6440",
   ice: "#F7FAFD",
@@ -27,7 +27,7 @@ export const EARTH_PALETTE = {
   cloudShadow: "#BFD4EA",
   spaceCardBg: "#030407",
   sunWarm: "#FFF2D9",
-  ambientNight: "#284B94",
+  ambientNight: "#24478F",
   rimWarm: "#FFF3CC",
 } as const;
 
