@@ -460,15 +460,15 @@ function buildLodData(detail, landMask, seaDist, maskW, maskH, targetTreeCount, 
 
 async function exportBiomePreviewMap(landMask, seaDist, width, height) {
   const paletteRgb = {
-    [BIOME.OCEAN_DEEP]: [10, 63, 143],
-    [BIOME.OCEAN_MID]: [21, 101, 192],
-    [BIOME.OCEAN_SHALLOW]: [31, 163, 224],
-    [BIOME.GRASS]: [82, 179, 58],
-    [BIOME.FOREST]: [46, 139, 46],
-    [BIOME.SAND]: [217, 181, 107],
-    [BIOME.MOUNTAIN]: [139, 107, 62],
-    [BIOME.ICE]: [244, 248, 251],
-    [BIOME.TUNDRA]: [75, 139, 70],
+    [BIOME.OCEAN_DEEP]: [11, 70, 158],
+    [BIOME.OCEAN_MID]: [21, 112, 204],
+    [BIOME.OCEAN_SHALLOW]: [34, 174, 232],
+    [BIOME.GRASS]: [92, 191, 63],
+    [BIOME.FOREST]: [46, 143, 46],
+    [BIOME.SAND]: [215, 178, 110],
+    [BIOME.MOUNTAIN]: [140, 110, 69],
+    [BIOME.ICE]: [247, 250, 253],
+    [BIOME.TUNDRA]: [74, 145, 69],
   };
 
   const img = Buffer.alloc(width * height * 3);
