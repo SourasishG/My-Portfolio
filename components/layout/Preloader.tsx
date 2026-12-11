@@ -70,6 +70,9 @@ export function Preloader() {
       document.documentElement.style.height = "";
       document.body.style.overflow = "";
       document.body.style.height = "";
+      if (!window.location.hash && window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
     }
     useSceneStore.getState().setScrollLocked(false);
   }, []);
@@ -183,6 +186,14 @@ export function Preloader() {
       if ((linearRatio < 1 || !canFinish) && elapsed < hardCapMs && !finishedRef.current) {
         animFrame = requestAnimationFrame(tick);
       } else if (!finishedRef.current) {
+        patchDissolveDiag({
+          durationsMs: {
+            ...(window.__dissolve?.durationsMs ?? {}),
+            loaderFinishElapsed: Math.round(elapsed),
+            loaderFinishStatus: dissolveStatus === "ready" ? 1 : dissolveStatus === "na" ? 2 : 0,
+            loaderCanFinish: canFinish ? 1 : 0,
+          },
+        }); // [DIAG-TEMP]
         if (!canFinish && !warnedCap && process.env.NODE_ENV !== "production") {
           warnedCap = true;
           console.warn(

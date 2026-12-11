@@ -201,7 +201,6 @@ export function PortraitDissolve({
         gl.initTexture(pack.luminanceTexture);
         gl.initTexture(pack.alphaTexture);
         gl.initTexture(pack.weightTexture);
-        texturesBoundRef.current = true;
         markDissolve("textures:uploaded"); // [DIAG-TEMP]
 
         raf2 = window.requestAnimationFrame(() => {
@@ -212,6 +211,7 @@ export function PortraitDissolve({
           pts.visible = true;
           gl.compile(scene, camera);
           markDissolve("shader:compiled"); // [DIAG-TEMP]
+          texturesBoundRef.current = true;
           warmRenderPendingRef.current = true;
         });
       });

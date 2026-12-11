@@ -26,7 +26,18 @@ function getSyncGpuBaseline(): GpuProfile {
   if (typeof window === "undefined") return SSR_PROFILE;
   if (cachedSyncBaseline) return cachedSyncBaseline;
 
-  const webglSupported = Boolean(window.WebGLRenderingContext);
+  let webglSupported = false;
+  if (typeof window.WebGLRenderingContext !== "undefined") {
+    try {
+      const probeCanvas = document.createElement("canvas");
+      webglSupported = Boolean(
+        probeCanvas.getContext("webgl2", { failIfMajorPerformanceCaveat: false }) ||
+          probeCanvas.getContext("webgl", { failIfMajorPerformanceCaveat: false })
+      );
+    } catch {
+      webglSupported = false;
+    }
+  }
   const isMobile = window.innerWidth < 768;
   const cores = navigator.hardwareConcurrency || 4;
   let tier: GpuTierLevel = "mid";
