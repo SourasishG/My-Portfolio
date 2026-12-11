@@ -166,6 +166,21 @@ export function SmoothScrollProvider({
       };
       gsap.ticker.add(onTick);
       gsap.ticker.lagSmoothing(0);
+
+      if (useSceneStore.getState().scrollLocked) {
+        lenis.stop();
+      }
+      const unsubLock = useSceneStore.subscribe((state, prev) => {
+        if (state.scrollLocked === prev.scrollLocked) return;
+        if (state.scrollLocked) {
+          lenis.stop();
+        } else {
+          lenis.resize();
+          lenis.start();
+          ScrollTrigger.refresh();
+        }
+      });
+
       markDissolve("lenis:started"); // [DIAG-TEMP]
 
       const onAnchorClick = (event: MouseEvent) => {
@@ -195,6 +210,7 @@ export function SmoothScrollProvider({
       document.addEventListener("click", onAnchorClick);
 
       cleanupDesktop = () => {
+        unsubLock();
         ScrollTrigger.removeEventListener("refresh", onRefresh);
         window.removeEventListener("resize", syncActiveSection);
         window.removeEventListener("scroll", syncActiveSection);
@@ -204,42 +220,11 @@ export function SmoothScrollProvider({
       };
     };
 
-    let started = false;
-    const triggerInit = () => {
-      if (started || cancelled) return;
-      started = true;
-      void initDesktopSmoothScroll();
-    };
-
-    window.addEventListener("wheel", triggerInit, { passive: true, once: true });
-    window.addEventListener("touchstart", triggerInit, { passive: true, once: true });
-    window.addEventListener("keydown", triggerInit, { passive: true, once: true });
-    const clickStarter = (e: MouseEvent) => {
-      if ((e.target as HTMLElement | null)?.closest("a[href*='#']")) {
-        triggerInit();
-      }
-    };
-    document.addEventListener("click", clickStarter, { capture: true, once: true });
-
-    let idleId: number | null = null;
-    const timerId = window.setTimeout(() => {
-      if ("requestIdleCallback" in window) {
-        idleId = window.requestIdleCallback(triggerInit, { timeout: 1500 });
-      } else {
-        triggerInit();
-      }
-    }, 1800);
+    // Start initializing Lenis + GSAP right away so scroll engine is ready under the loader (no 1.8s artificial defer)
+    void initDesktopSmoothScroll();
 
     return () => {
       cancelled = true;
-      window.removeEventListener("wheel", triggerInit);
-      window.removeEventListener("touchstart", triggerInit);
-      window.removeEventListener("keydown", triggerInit);
-      document.removeEventListener("click", clickStarter, { capture: true });
-      window.clearTimeout(timerId);
-      if (idleId !== null && "cancelIdleCallback" in window) {
-        window.cancelIdleCallback(idleId);
-      }
       cleanupDesktop?.();
     };
   }, [isLabRoute, reducedMotion]);

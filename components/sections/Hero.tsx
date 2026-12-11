@@ -62,7 +62,7 @@ export function Hero() {
     canvasReady &&
     portraitDissolveReady;
 
-  // Register scroll-linked hero morph independently of preloaderDone
+  // Register pure scroll-position progress tracking & ScrollTrigger cleanly with zero artificial timeout
   useGSAP(
     () => {
       ensureGsapRegistered();
@@ -70,40 +70,77 @@ export function Hero() {
       if (!sectionEl) return;
 
       const store = useSceneStore.getState();
+
+      const updateBounds = () => {
+        const rect = sectionEl.getBoundingClientRect();
+        const start = Math.max(0, rect.top + window.scrollY);
+        const range = Math.max(1, sectionEl.offsetHeight || rect.height || window.innerHeight);
+        store.setHeroBounds(start, range);
+        return { start, range };
+      };
+
       const applyScrollVars = (progress: number) => {
         store.setHeroMorph(progress);
         patchDissolveDiag({ heroMorph: progress, scrollY: window.scrollY }); // [DIAG-TEMP]
         const stage = rotaryStageRef.current;
         if (!stage) return;
-        // Fade compass rings and labels slightly as particles scatter; restore cleanly on scroll up
         const dialFade = Math.max(0.16, 1 - Math.min(0.84, progress * 1.35));
-        const dissolveMix = Math.max(0, Math.min(1, (progress - 0.025) / 0.1));
+        // Engage particle cross-fade immediately on any non-zero scroll (> ~1 px, 120 ms CSS linear transition)
+        const dissolveMix = progress > 0.0005 ? 1 : 0;
         stage.style.setProperty("--dial-scroll-fade", dialFade.toFixed(3));
-        stage.style.setProperty("--portrait-dissolve-mix", dissolveMix.toFixed(3));
+        stage.style.setProperty("--portrait-dissolve-mix", String(dissolveMix));
         stage.style.setProperty("--hero-static-scroll", Math.min(1, progress * 1.4).toFixed(3));
       };
 
-      let morphTrigger: ScrollTrigger | null = null;
-      const morphTimer = setTimeout(() => {
-        if (!sectionRef.current) return;
-        morphTrigger = ScrollTrigger.create({
-          trigger: sectionEl,
-          start: "top top",
-          end: "bottom top",
-          scrub: true,
-          onUpdate: (self) => applyScrollVars(self.progress),
-          onRefresh: (self) => {
-            markDissolve("scrolltrigger:refreshed"); // [DIAG-TEMP]
-            applyScrollVars(self.progress);
-          },
+      const syncFromScrollY = () => {
+        const b = store.heroBounds;
+        const ratio = Math.max(0, Math.min(1, (window.scrollY - b.start) / Math.max(1, b.range)));
+        applyScrollVars(ratio);
+      };
+
+      updateBounds();
+      syncFromScrollY();
+
+      const morphTrigger = ScrollTrigger.create({
+        trigger: sectionEl,
+        start: "top top",
+        end: "bottom top",
+        scrub: true,
+        onUpdate: (self) => applyScrollVars(self.progress),
+        onRefresh: (self) => {
+          updateBounds();
+          markDissolve("scrolltrigger:refreshed"); // [DIAG-TEMP]
+          applyScrollVars(self.progress);
+        },
+      });
+      markDissolve("scrolltrigger:created"); // [DIAG-TEMP]
+
+      let ro: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== "undefined") {
+        ro = new ResizeObserver(() => {
+          updateBounds();
+          ScrollTrigger.refresh();
         });
-        markDissolve("scrolltrigger:created"); // [DIAG-TEMP]
-        applyScrollVars(morphTrigger.progress);
-      }, 100);
+        ro.observe(sectionEl);
+      }
+
+      let active = true;
+      if (typeof document !== "undefined" && document.fonts?.ready) {
+        void document.fonts.ready.then(() => {
+          if (!active) return;
+          updateBounds();
+          ScrollTrigger.refresh();
+          syncFromScrollY();
+        });
+      }
+
+      window.addEventListener("scroll", syncFromScrollY, { passive: true });
 
       return () => {
-        clearTimeout(morphTimer);
-        morphTrigger?.kill();
+        active = false;
+        window.removeEventListener("scroll", syncFromScrollY);
+        ro?.disconnect();
+        morphTrigger.kill();
       };
     },
     { scope: sectionRef }
