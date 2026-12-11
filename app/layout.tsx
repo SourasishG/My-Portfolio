@@ -124,6 +124,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <link rel="preload" as="image" href="/images/profile/portrait-colour-diffuse.webp" fetchPriority="low" />
+        <link rel="preload" as="image" href="/images/profile/portrait-luminance.webp" fetchPriority="low" />
+        <link rel="preload" as="image" href="/images/profile/portrait-alpha.webp" fetchPriority="low" />
+        <link rel="preload" as="image" href="/images/profile/portrait-weight.webp" fetchPriority="low" />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var d=document.documentElement;if(navigator.webdriver||/Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent)||window.matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('signal_preloader_seen')==='1'||location.pathname.indexOf('/lab')===0){d.setAttribute('data-preloader','skip');}}catch(e){}})();`,

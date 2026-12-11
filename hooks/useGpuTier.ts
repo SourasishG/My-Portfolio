@@ -12,17 +12,38 @@ export interface GpuProfile {
   ready: boolean;
 }
 
-function checkWebGLSupport(): boolean {
-  if (typeof window === "undefined") return false;
+function checkWebGLSupport(): { supported: boolean; renderer: string } {
+  if (typeof window === "undefined") return { supported: false, renderer: "" };
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(
-      window.WebGLRenderingContext &&
-        (canvas.getContext("webgl2") || canvas.getContext("webgl"))
-    );
+    const gl =
+      (canvas.getContext("webgl2") as WebGL2RenderingContext | null) ||
+      (canvas.getContext("webgl") as WebGLRenderingContext | null);
+    if (!gl) return { supported: false, renderer: "" };
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const renderer = ext
+      ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "")
+      : String(gl.getParameter(gl.RENDERER) || "");
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return { supported: true, renderer };
   } catch {
-    return false;
+    return { supported: false, renderer: "" };
   }
+}
+
+function heuristicTier(renderer: string): GpuTierLevel {
+  const isMobileViewport = typeof window !== "undefined" && window.innerWidth < 768;
+  if (isMobileViewport) return "low";
+  const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4;
+  if (
+    typeof window !== "undefined" &&
+    window.innerWidth >= 1024 &&
+    cores >= 4 &&
+    /nvidia|geforce|radeon|apple m|intel.*(iris|arc)|swiftshader/i.test(renderer)
+  ) {
+    return "high";
+  }
+  return "mid";
 }
 
 /**
@@ -43,7 +64,7 @@ export function useGpuTier(): GpuProfile {
     let active = true;
 
     async function probe(): Promise<void> {
-      const supported = checkWebGLSupport();
+      const { supported, renderer } = checkWebGLSupport();
       if (!supported) {
         await Promise.resolve();
         if (!active) return;
@@ -57,6 +78,17 @@ export function useGpuTier(): GpuProfile {
         });
         return;
       }
+
+      // Synchronous immediate classification so Three.js mounts right under the loader without awaiting async tier promises
+      const immediateTier = heuristicTier(renderer);
+      setStoreTier(immediateTier);
+      setProfile({
+        tier: immediateTier,
+        webglSupported: true,
+        webglViable: true,
+        isMobile: window.innerWidth < 768,
+        ready: true,
+      });
 
       try {
         const result = await getGPUTier({

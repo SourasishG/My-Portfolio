@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 export type GpuTierLevel = "high" | "mid" | "low";
+export type DissolveStatus = "pending" | "ready" | "na";
 export type SectionId =
   | "hero"
   | "about"
@@ -26,6 +27,9 @@ interface SceneState {
   projectHover: number; // 0 resting halftone -> 1 interactive lens -> 2 full-color lock
   projectShaderReady: boolean;
   portraitDissolveReady: boolean;
+  dissolveStatus: DissolveStatus;
+  heroBounds: { start: number; range: number };
+  scrollLocked: boolean;
   velocityShaderReady: boolean;
   earthReady: boolean;
   glassObjectReady: boolean;
@@ -49,6 +53,9 @@ interface SceneState {
   setProjectPointer: (x: number, y: number, hover: number) => void;
   setProjectShaderReady: (ready: boolean) => void;
   setPortraitDissolveReady: (ready: boolean) => void;
+  setDissolveStatus: (status: DissolveStatus) => void;
+  setHeroBounds: (start: number, range: number) => void;
+  setScrollLocked: (locked: boolean) => void;
   setVelocityShaderReady: (ready: boolean) => void;
   setEarthReady: (ready: boolean) => void;
   setGlassObjectReady: (ready: boolean) => void;
@@ -79,6 +86,9 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   projectHover: 0,
   projectShaderReady: false,
   portraitDissolveReady: false,
+  dissolveStatus: "pending",
+  heroBounds: { start: 0, range: 900 },
+  scrollLocked: false,
   velocityShaderReady: false,
   earthReady: false,
   glassObjectReady: false,
@@ -138,6 +148,24 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   setPortraitDissolveReady: (portraitDissolveReady) => {
     if (get().portraitDissolveReady !== portraitDissolveReady) {
       set({ portraitDissolveReady });
+    }
+  },
+
+  setDissolveStatus: (dissolveStatus) => {
+    if (get().dissolveStatus !== dissolveStatus) {
+      set({ dissolveStatus });
+    }
+  },
+
+  setHeroBounds: (start, range) => {
+    const bounds = get().heroBounds;
+    bounds.start = start;
+    bounds.range = Math.max(1, range);
+  },
+
+  setScrollLocked: (scrollLocked) => {
+    if (get().scrollLocked !== scrollLocked) {
+      set({ scrollLocked });
     }
   },
 
