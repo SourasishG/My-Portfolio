@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { GpuTierLevel, useSceneStore } from "@/lib/store";
 
 export interface GpuProfile {
@@ -11,16 +11,20 @@ export interface GpuProfile {
   ready: boolean;
 }
 
+const SSR_PROFILE: GpuProfile = {
+  tier: "mid",
+  webglSupported: true,
+  webglViable: true,
+  isMobile: false,
+  ready: false,
+};
+
+let cachedSyncBaseline: GpuProfile | null = null;
+const emptySubscribe = () => () => {};
+
 function getSyncGpuBaseline(): GpuProfile {
-  if (typeof window === "undefined") {
-    return {
-      tier: "mid",
-      webglSupported: true,
-      webglViable: true,
-      isMobile: false,
-      ready: false,
-    };
-  }
+  if (typeof window === "undefined") return SSR_PROFILE;
+  if (cachedSyncBaseline) return cachedSyncBaseline;
 
   const webglSupported = Boolean(window.WebGLRenderingContext);
   const isMobile = window.innerWidth < 768;
@@ -32,13 +36,14 @@ function getSyncGpuBaseline(): GpuProfile {
     tier = "high";
   }
 
-  return {
+  cachedSyncBaseline = {
     tier,
     webglSupported,
     webglViable: webglSupported,
     isMobile,
     ready: true,
   };
+  return cachedSyncBaseline;
 }
 
 /**
@@ -48,25 +53,21 @@ function getSyncGpuBaseline(): GpuProfile {
  */
 export function useGpuTier(): GpuProfile {
   const setStoreTier = useSceneStore((s) => s.setGpuTier);
-  const [profile, setProfile] = useState<GpuProfile>({
-    tier: "mid",
-    webglSupported: true,
-    webglViable: true,
-    isMobile: false,
-    ready: false,
-  });
+  const syncBaseline = useSyncExternalStore(
+    emptySubscribe,
+    getSyncGpuBaseline,
+    () => SSR_PROFILE
+  );
+  const [refinedProfile, setRefinedProfile] = useState<GpuProfile | null>(null);
 
   useEffect(() => {
     let active = true;
-    const immediate = getSyncGpuBaseline();
-    setStoreTier(immediate.tier);
-    setProfile(immediate);
+    setStoreTier(syncBaseline.tier);
 
-    if (!immediate.webglSupported) {
+    if (!syncBaseline.webglSupported) {
       return;
     }
 
-    // Refine GPU benchmark classification only well after hero reveal/warmup so initial WebGL creation is unblocked
     const timer = window.setTimeout(async () => {
       if (!active) return;
       try {
@@ -83,7 +84,7 @@ export function useGpuTier(): GpuProfile {
           result.type === "WEBGL_UNSUPPORTED" ||
           (result.type === "BENCHMARK" && result.tier === 0);
 
-        let mapped: GpuTierLevel = immediate.tier;
+        let mapped: GpuTierLevel = syncBaseline.tier;
         if (result.type === "BENCHMARK") {
           mapped = result.tier >= 3 ? "high" : result.tier === 2 ? "mid" : "low";
         } else if (result.type === "FALLBACK") {
@@ -97,7 +98,7 @@ export function useGpuTier(): GpuProfile {
         }
 
         setStoreTier(mapped);
-        setProfile({
+        setRefinedProfile({
           tier: mapped,
           webglSupported: result.type !== "WEBGL_UNSUPPORTED",
           webglViable: !isBenchmarkedFail,
@@ -113,7 +114,7 @@ export function useGpuTier(): GpuProfile {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [setStoreTier]);
+  }, [setStoreTier, syncBaseline.tier, syncBaseline.webglSupported]);
 
-  return profile;
+  return refinedProfile ?? syncBaseline;
 }

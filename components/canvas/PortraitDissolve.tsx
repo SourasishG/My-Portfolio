@@ -304,17 +304,18 @@ export function PortraitDissolve({
       );
     }
 
-    // Skip smoothing on first active frame so early scrolls snap immediately; fast 1-exp(-dt*20) responsiveness thereafter
-    if (!hasSyncedFirstScrollRef.current && readySignaledRef.current) {
+    // Snap instantaneously on first non-zero scroll from rest or first mount so 1 px scrolls respond on Frame 1
+    const wasAtRest = smoothProgressRef.current <= 0.0001 && crossfadeRef.current <= 0.001;
+    if ((!hasSyncedFirstScrollRef.current && readySignaledRef.current) || (wasAtRest && targetProgress > 0.0001)) {
       hasSyncedFirstScrollRef.current = true;
       smoothProgressRef.current = targetProgress;
     } else {
-      const alpha = 1 - Math.exp(-clampedDelta * 20);
+      const alpha = 1 - Math.exp(-clampedDelta * 22);
       smoothProgressRef.current += (targetProgress - smoothProgressRef.current) * alpha;
     }
 
-    // Smooth ~120ms crossfade whenever uProgress > 0 (even 1 px scroll = ~0.001, zero deadzone)
-    const wantsParticles = allowRestVisible || targetProgress > 0.0005 || smoothProgressRef.current > 0.0005;
+    // Smooth ~120ms crossfade whenever uProgress > 0 (even 1 px scroll, zero deadzone)
+    const wantsParticles = allowRestVisible || targetProgress > 0.0001 || smoothProgressRef.current > 0.0001;
     if (allowRestVisible) {
       crossfadeRef.current = 1.0;
     } else if (wantsParticles) {
@@ -329,7 +330,7 @@ export function PortraitDissolve({
 
     if (
       !needsWarmDraw &&
-      ((!allowRestVisible && restFadeIn <= 0.001 && targetProgress <= 0.0005) ||
+      ((!allowRestVisible && restFadeIn <= 0.001 && targetProgress <= 0.0001) ||
         (smoothProgressRef.current >= 0.996 && targetProgress >= 0.996))
     ) {
       points.visible = false;

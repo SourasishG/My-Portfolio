@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { markDissolve } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
@@ -12,6 +12,18 @@ const DynamicSceneRoot = dynamic(
   { ssr: false }
 );
 
+const emptySubscribe = () => () => {};
+
+function getCanMountClient(): boolean {
+  if (typeof window === "undefined") return false;
+  const isBot =
+    Boolean((navigator as unknown as { webdriver?: boolean }).webdriver) ||
+    /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent);
+  const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isMobileViewport = window.innerWidth < 1024;
+  return !isReduced && !(isMobileViewport && isBot);
+}
+
 /**
  * Client-side wrapper loading `<SceneRoot>` on Home (`/`) with `ssr: false`.
  * Eagerly pre-warms dynamic chunks + portrait dissolve textures during the loader
@@ -21,52 +33,33 @@ const DynamicSceneRoot = dynamic(
 export function CanvasPortal() {
   const pathname = usePathname();
   const isHomeRoute = pathname === "/";
-  const preloaderDone = useSceneStore((s) => s.preloaderDone);
-  const [readyToMount, setReadyToMount] = useState(false);
+  const motionEnabled = useSceneStore((s) => s.motionEnabled);
+  const canMount = useSyncExternalStore(emptySubscribe, getCanMountClient, () => false);
 
   useEffect(() => {
     if (!isHomeRoute || typeof window === "undefined") {
       return;
     }
 
-    const isBot =
-      Boolean((navigator as unknown as { webdriver?: boolean }).webdriver) ||
-      /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent);
-    const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const motionEnabled = useSceneStore.getState().motionEnabled;
-    if (isReduced || !motionEnabled) {
-      useSceneStore.getState().setDissolveStatus("na");
-      return;
-    }
-
-    const isMobileViewport = window.innerWidth < 1024;
-    if (isMobileViewport && isBot) {
+    if (!canMount || !motionEnabled) {
       useSceneStore.getState().setDissolveStatus("na");
       return;
     }
 
     let cancelled = false;
-
-    // Kick off non-blocking off-main-thread image decode + chunk import at once under loader / on first paint
+    markDissolve("canvas-portal:trigger"); // [DIAG-TEMP]
     void prewarmDissolveResources().catch(() => {
       if (!cancelled) {
         useSceneStore.getState().setDissolveStatus("na");
       }
     });
 
-    markDissolve("canvas-portal:trigger"); // [DIAG-TEMP]
-    setReadyToMount(true);
-
     return () => {
       cancelled = true;
     };
-  }, [isHomeRoute]);
+  }, [isHomeRoute, canMount, motionEnabled]);
 
-  useEffect(() => {
-    void preloaderDone;
-  }, [preloaderDone]);
-
-  if (!isHomeRoute || !readyToMount) {
+  if (!isHomeRoute || !canMount || !motionEnabled) {
     return null;
   }
 
