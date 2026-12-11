@@ -1,13 +1,11 @@
-import dynamic from "next/dynamic";
+import { About } from "@/components/sections/About";
+import { Aspirations } from "@/components/sections/Aspirations";
+import { Beyond } from "@/components/sections/Beyond";
+import { Contact } from "@/components/sections/Contact";
 import { Hero } from "@/components/sections/Hero";
-
-const About = dynamic(() => import("@/components/sections/About").then((m) => m.About));
-const Projects = dynamic(() => import("@/components/sections/Projects").then((m) => m.Projects));
-const Toolkit = dynamic(() => import("@/components/sections/Toolkit").then((m) => m.Toolkit));
-const Journey = dynamic(() => import("@/components/sections/Journey").then((m) => m.Journey));
-const Beyond = dynamic(() => import("@/components/sections/Beyond").then((m) => m.Beyond));
-const Aspirations = dynamic(() => import("@/components/sections/Aspirations").then((m) => m.Aspirations));
-const Contact = dynamic(() => import("@/components/sections/Contact").then((m) => m.Contact));
+import { Journey } from "@/components/sections/Journey";
+import { Projects } from "@/components/sections/Projects";
+import { Toolkit } from "@/components/sections/Toolkit";
 
 export default function HomePage() {
   return (

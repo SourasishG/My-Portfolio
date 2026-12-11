@@ -3,7 +3,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { prewarmDissolveResources } from "@/lib/dissolvePrewarm";
 import { useSceneStore } from "@/lib/store";
 
 const DynamicSceneRoot = dynamic(
@@ -15,9 +14,12 @@ const emptySubscribe = () => () => {};
 
 function getCanMountClient(): boolean {
   if (typeof window === "undefined") return false;
-  const isCrawler = /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent);
+  const isBot =
+    Boolean((navigator as unknown as { webdriver?: boolean }).webdriver) ||
+    /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent);
   const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  return !isReduced && !isCrawler;
+  const isMobileViewport = window.innerWidth < 1024;
+  return !isReduced && !(isMobileViewport && isBot);
 }
 
 /**
@@ -49,11 +51,18 @@ export function CanvasPortal() {
     }
 
     let cancelled = false;
-    void prewarmDissolveResources().catch(() => {
-      if (!cancelled) {
-        useSceneStore.getState().setDissolveStatus("na");
-      }
-    });
+    void import("@/lib/dissolvePrewarm")
+      .then(({ prewarmDissolveResources }) => {
+        if (!cancelled) {
+          return prewarmDissolveResources();
+        }
+        return undefined;
+      })
+      .catch(() => {
+        if (!cancelled) {
+          useSceneStore.getState().setDissolveStatus("na");
+        }
+      });
 
     return () => {
       cancelled = true;
