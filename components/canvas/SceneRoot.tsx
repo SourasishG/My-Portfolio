@@ -82,6 +82,7 @@ export function SceneRoot() {
 
   const [tabHidden, setTabHidden] = useState(false);
   const [heroInView, setHeroInView] = useState(true);
+  const [postRevealSettled, setPostRevealSettled] = useState(false);
   const cleanupContextListenersRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -221,16 +222,28 @@ export function SceneRoot() {
     };
   }, [isHomeRoute]);
 
+  useEffect(() => {
+    if (!isHomeRoute || !preloaderDone || !portraitDissolveReady) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setPostRevealSettled(true);
+    }, 450);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isHomeRoute, preloaderDone, portraitDissolveReady]);
+
   const showHeroPortrait = isHomeRoute && heroInView && shouldRenderCanvas;
   const mountHeroPortrait = isHomeRoute && (heroInView || activeSection === "hero" || activeSection === "about");
 
   const showAboutSphere = isHomeRoute && activeSection === "about";
-  // Defer Section 02 ContourSphere download/compile until Hero PortraitDissolve is warmed so startup is contention-free
+  // Defer Section 02 ContourSphere download/compile until Hero reveal interaction window settles (or user scrolls toward S2)
   const mountAboutSphere =
     isHomeRoute &&
     (activeSection === "about" ||
       activeSection === "projects" ||
-      (preloaderDone && portraitDissolveReady));
+      postRevealSettled);
 
   const showProjectReveal = isHomeRoute && activeSection === "projects" && isDesktop;
   const mountProjectReveal =
@@ -423,8 +436,8 @@ export function SceneRoot() {
                 />
               )}
 
-              {/* S8 — Subtle Global Grain & Vignette (wait until Hero PortraitDissolve finishes frame 1 on Home) */}
-              {(!isHomeRoute || portraitDissolveReady) && (
+              {/* S8 — Subtle Global Grain & Vignette (wait until Hero reveal interaction settles on Home) */}
+              {(!isHomeRoute || postRevealSettled) && (
                 <GrainOverlay
                   enabled={gpuProfile.tier === "high" || isDesktop}
                   grainOpacity={0.036}
