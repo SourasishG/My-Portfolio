@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { playAtmosphericChime, playRotaryTick } from "@/lib/sound";
+import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { useSceneStore } from "@/lib/store";
 import styles from "./Preloader.module.scss";
 
@@ -66,6 +67,7 @@ export function Preloader() {
   const handleFinish = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
+    markDissolve("loader:100"); // [DIAG-TEMP]
     try {
       sessionStorage.setItem("signal_preloader_seen", "1");
     } catch {
@@ -80,6 +82,9 @@ export function Preloader() {
       doneTimerRef.current = setTimeout(() => {
         setIsVisible(false);
         setPreloaderDone(true);
+        markDissolve("loader:exit-complete"); // [DIAG-TEMP]
+        markDissolve("scroll:unlocked"); // [DIAG-TEMP]
+        patchDissolveDiag({ preloaderDone: true }); // [DIAG-TEMP]
       }, 620);
     }, 140);
   }, [clearTimers, setPreloaderDone]);
@@ -87,20 +92,26 @@ export function Preloader() {
   useEffect(() => {
     if (isLabRoute || !isVisible) {
       setPreloaderDone(true);
+      patchDissolveDiag({ preloaderDone: true }); // [DIAG-TEMP]
       return;
     }
 
     let animFrame = 0;
 
     if (shouldBypassPreloader()) {
+      markDissolve("loader:skipped"); // [DIAG-TEMP]
       animFrame = requestAnimationFrame(() => {
         finishedRef.current = true;
         setIsVisible(false);
         setPreloaderDone(true);
+        markDissolve("loader:exit-complete"); // [DIAG-TEMP]
+        markDissolve("scroll:unlocked"); // [DIAG-TEMP]
+        patchDissolveDiag({ preloaderDone: true }); // [DIAG-TEMP]
       });
       return () => cancelAnimationFrame(animFrame);
     }
 
+    markDissolve("loader:start"); // [DIAG-TEMP]
     const startTime = performance.now();
     const duration = 1650;
 
