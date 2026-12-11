@@ -1,13 +1,6 @@
 import type { MetadataRoute } from "next";
 import { FEATURED_PROJECTS } from "@/content/projects";
-
-function resolveSiteUrl(): string {
-  const configured =
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined) ??
-    "http://localhost:3000";
-  return configured.replace(/\/$/, "");
-}
+import { resolveSiteUrl } from "@/lib/siteUrl";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = resolveSiteUrl();

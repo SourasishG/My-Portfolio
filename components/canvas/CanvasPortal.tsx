@@ -15,12 +15,9 @@ const emptySubscribe = () => () => {};
 
 function getCanMountClient(): boolean {
   if (typeof window === "undefined") return false;
-  const isBot =
-    Boolean((navigator as unknown as { webdriver?: boolean }).webdriver) ||
-    /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent);
+  const isCrawler = /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent);
   const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const isMobileViewport = window.innerWidth < 1024;
-  return !isReduced && !(isMobileViewport && isBot);
+  return !isReduced && !isCrawler;
 }
 
 /**
