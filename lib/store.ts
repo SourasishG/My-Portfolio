@@ -152,6 +152,11 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   },
 
   setDissolveStatus: (dissolveStatus) => {
+    if (dissolveStatus === "na" && typeof window !== "undefined") {
+      const w = window as unknown as { __dissolve?: { naStack?: string } };
+      w.__dissolve = w.__dissolve || {};
+      w.__dissolve.naStack = `${performance.now().toFixed(1)}ms\n${new Error("na-caller").stack || ""}`;
+    }
     if (get().dissolveStatus !== dissolveStatus) {
       set({ dissolveStatus });
     }

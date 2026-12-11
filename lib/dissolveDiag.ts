@@ -11,6 +11,7 @@ export interface DissolveDiagSnapshot {
   portraitDissolveReady: boolean;
   preloaderDone: boolean;
   scrollY: number;
+  naStack?: string;
   marks: Record<string, number>;
   durationsMs: Record<string, number>;
 }
