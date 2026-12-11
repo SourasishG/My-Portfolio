@@ -3,7 +3,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { markDissolve } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { prewarmDissolveResources } from "@/lib/dissolvePrewarm";
 import { useSceneStore } from "@/lib/store";
 
@@ -53,7 +52,6 @@ export function CanvasPortal() {
     }
 
     let cancelled = false;
-    markDissolve("canvas-portal:trigger"); // [DIAG-TEMP]
     void prewarmDissolveResources().catch(() => {
       if (!cancelled) {
         useSceneStore.getState().setDissolveStatus("na");

@@ -16,7 +16,6 @@ import { HERO_COPY } from "@/content/copy";
 import { SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { ensureGsapRegistered, gsap, ScrollTrigger } from "@/lib/gsap";
-import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { useSceneStore } from "@/lib/store";
 import styles from "./Hero.module.scss";
 
@@ -81,7 +80,6 @@ export function Hero() {
 
       const applyScrollVars = (progress: number) => {
         store.setHeroMorph(progress);
-        patchDissolveDiag({ heroMorph: progress, scrollY: window.scrollY }); // [DIAG-TEMP]
         const stage = rotaryStageRef.current;
         if (!stage) return;
         const dialFade = Math.max(0.16, 1 - Math.min(0.84, progress * 1.35));
@@ -109,11 +107,9 @@ export function Hero() {
         onUpdate: (self) => applyScrollVars(self.progress),
         onRefresh: (self) => {
           updateBounds();
-          markDissolve("scrolltrigger:refreshed"); // [DIAG-TEMP]
           applyScrollVars(self.progress);
         },
       });
-      markDissolve("scrolltrigger:created"); // [DIAG-TEMP]
 
       let ro: ResizeObserver | null = null;
       if (typeof ResizeObserver !== "undefined") {

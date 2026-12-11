@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { markDissolve } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { SectionId, useSceneStore } from "@/lib/store";
 
 const ORDERED_SECTIONS: SectionId[] = [
@@ -183,8 +182,6 @@ export function SmoothScrollProvider({
           ScrollTrigger.refresh();
         }
       });
-
-      markDissolve("lenis:started"); // [DIAG-TEMP]
 
       const onAnchorClick = (event: MouseEvent) => {
         const target = (event.target as HTMLElement | null)?.closest("a");

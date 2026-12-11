@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { playAtmosphericChime, playRotaryTick } from "@/lib/sound";
-import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { useSceneStore } from "@/lib/store";
 import styles from "./Preloader.module.scss";
 
@@ -77,7 +76,6 @@ export function Preloader() {
   const handleFinish = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
-    markDissolve("loader:100"); // [DIAG-TEMP]
     try {
       sessionStorage.setItem("signal_preloader_seen", "1");
     } catch {
@@ -97,15 +95,12 @@ export function Preloader() {
     }
     // Release scroll lock & reveal controls in the exact frame exit starts (zero swallowed wheel/scroll input)
     releaseScrollLock();
-    markDissolve("scroll:unlocked"); // [DIAG-TEMP]
     setIsExiting(true);
     setPreloaderDone(true);
-    patchDissolveDiag({ preloaderDone: true }); // [DIAG-TEMP]
 
     clearTimers();
     doneTimerRef.current = setTimeout(() => {
       setIsVisible(false);
-      markDissolve("loader:exit-complete"); // [DIAG-TEMP]
     }, 620);
   }, [clearTimers, releaseScrollLock, setPreloaderDone]);
 
@@ -113,22 +108,17 @@ export function Preloader() {
     if (isLabRoute || !isVisible) {
       releaseScrollLock();
       setPreloaderDone(true);
-      patchDissolveDiag({ preloaderDone: true }); // [DIAG-TEMP]
       return;
     }
 
     let animFrame = 0;
 
     if (shouldBypassPreloader()) {
-      markDissolve("loader:skipped"); // [DIAG-TEMP]
       releaseScrollLock();
       animFrame = requestAnimationFrame(() => {
         finishedRef.current = true;
         setIsVisible(false);
         setPreloaderDone(true);
-        markDissolve("loader:exit-complete"); // [DIAG-TEMP]
-        markDissolve("scroll:unlocked"); // [DIAG-TEMP]
-        patchDissolveDiag({ preloaderDone: true }); // [DIAG-TEMP]
       });
       return () => cancelAnimationFrame(animFrame);
     }
@@ -157,7 +147,6 @@ export function Preloader() {
     window.addEventListener("touchmove", blockScrollWhileLocked, { passive: false });
     window.addEventListener("scroll", clampScrollTopWhileLocked, { passive: true });
 
-    markDissolve("loader:start"); // [DIAG-TEMP]
     const startTime = performance.now();
     const minDuration = 1650;
     const hardCapMs = 4500;
@@ -192,14 +181,6 @@ export function Preloader() {
       if ((linearRatio < 1 || !canFinish) && elapsed < hardCapMs && !finishedRef.current) {
         animFrame = requestAnimationFrame(tick);
       } else if (!finishedRef.current) {
-        patchDissolveDiag({
-          durationsMs: {
-            ...(window.__dissolve?.durationsMs ?? {}),
-            loaderFinishElapsed: Math.round(elapsed),
-            loaderFinishStatus: dissolveStatus === "ready" ? 1 : dissolveStatus === "na" ? 2 : 0,
-            loaderCanFinish: canFinish ? 1 : 0,
-          },
-        }); // [DIAG-TEMP]
         if (!canFinish && !warnedCap && process.env.NODE_ENV !== "production") {
           warnedCap = true;
           console.warn(

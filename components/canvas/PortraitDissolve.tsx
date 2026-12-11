@@ -8,7 +8,6 @@ import {
   PORTRAIT_DISSOLVE_PALETTE,
   PORTRAIT_DISSOLVE_PHASES,
 } from "@/content/dissolveConfig";
-import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import {
   DissolveTexturePack,
   getCachedDissolveTextures,
@@ -90,8 +89,6 @@ function buildDissolveLatticeGeometry(cols: number, rows: number): THREE.BufferG
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 6.0);
   return geometry;
 }
-
-markDissolve("dissolve:chunk-loaded"); // [DIAG-TEMP]
 
 export function PortraitDissolve({
   tier = "high",
@@ -185,7 +182,6 @@ export function PortraitDissolve({
 
     const bindAndWarm = (pack: DissolveTexturePack) => {
       if (cancelled) return;
-      markDissolve("textures:decoded"); // [DIAG-TEMP]
 
       raf1 = window.requestAnimationFrame(() => {
         if (cancelled) return;
@@ -201,7 +197,6 @@ export function PortraitDissolve({
         gl.initTexture(pack.luminanceTexture);
         gl.initTexture(pack.alphaTexture);
         gl.initTexture(pack.weightTexture);
-        markDissolve("textures:uploaded"); // [DIAG-TEMP]
 
         raf2 = window.requestAnimationFrame(() => {
           if (cancelled) return;
@@ -210,7 +205,6 @@ export function PortraitDissolve({
           // Temporarily visible with uRestFadeIn=0 so shader compiles + 1 warm frame draws invisibly under loader
           pts.visible = true;
           gl.compile(scene, camera);
-          markDissolve("shader:compiled"); // [DIAG-TEMP]
           texturesBoundRef.current = true;
           warmRenderPendingRef.current = true;
         });
@@ -334,14 +328,6 @@ export function PortraitDissolve({
         (smoothProgressRef.current >= 0.996 && targetProgress >= 0.996))
     ) {
       points.visible = false;
-      patchDissolveDiag({
-        uProgress: Number(smoothProgressRef.current.toFixed(4)),
-        targetProgress: Number(targetProgress.toFixed(4)),
-        restFadeIn: Number(restFadeIn.toFixed(4)),
-        pointsVisible: false,
-        isDissolveActive: readySignaledRef.current,
-        scrollY: typeof window !== "undefined" ? window.scrollY : 0,
-      }); // [DIAG-TEMP]
       return;
     }
 
@@ -431,21 +417,9 @@ export function PortraitDissolve({
         if (readySignaledRef.current) return;
         readySignaledRef.current = true;
         warmRenderPendingRef.current = false;
-        markDissolve("pointcloud:first-frame"); // [DIAG-TEMP]
         onReadyRef.current?.();
       };
     }
-    if (smoothProgressRef.current > 0.0001) {
-      markDissolve("uProgress:first-nonzero"); // [DIAG-TEMP]
-    }
-    patchDissolveDiag({
-      uProgress: Number(smoothProgressRef.current.toFixed(4)),
-      targetProgress: Number(targetProgress.toFixed(4)),
-      restFadeIn: Number(restFadeIn.toFixed(4)),
-      pointsVisible: true,
-      isDissolveActive: readySignaledRef.current,
-      scrollY: typeof window !== "undefined" ? window.scrollY : 0,
-    }); // [DIAG-TEMP]
     (u.uPointer.value as THREE.Vector2).copy(smoothPointerRef.current);
     u.uPointerStrength.value = gridSpec.enablePointer ? 1.0 : 0.0;
     u.uDotPitchPx.value = Math.max(1.5, dotPitchPx);
