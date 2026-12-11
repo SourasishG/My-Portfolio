@@ -55,15 +55,10 @@ export function CanvasPortal() {
     });
 
     markDissolve("canvas-portal:trigger"); // [DIAG-TEMP]
-    const rafId = window.requestAnimationFrame(() => {
-      if (!cancelled) {
-        setReadyToMount(true);
-      }
-    });
+    setReadyToMount(true);
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(rafId);
     };
   }, [isHomeRoute]);
 

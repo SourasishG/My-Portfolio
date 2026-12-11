@@ -72,7 +72,6 @@ export function prewarmDissolveResources(): Promise<DissolveTexturePack> {
   if (!chunkPrewarmStarted && typeof window !== "undefined") {
     chunkPrewarmStarted = true;
     void import("@/components/canvas/SceneRoot");
-    void import("@/components/canvas/PortraitDissolve");
   }
 
   if (cachedPack) {

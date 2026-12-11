@@ -64,6 +64,16 @@ export function Preloader() {
     }
   }, []);
 
+  const releaseScrollLock = useCallback(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.style.overflow = "";
+      document.documentElement.style.height = "";
+      document.body.style.overflow = "";
+      document.body.style.height = "";
+    }
+    useSceneStore.getState().setScrollLocked(false);
+  }, []);
+
   const handleFinish = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
@@ -77,11 +87,7 @@ export function Preloader() {
     playAtmosphericChime(620);
 
     // Release scroll lock & reveal controls in the exact frame exit starts (zero swallowed wheel/scroll input)
-    if (typeof document !== "undefined") {
-      document.documentElement.style.overflow = "";
-      document.body.style.overflow = "";
-    }
-    useSceneStore.getState().setScrollLocked(false);
+    releaseScrollLock();
     markDissolve("scroll:unlocked"); // [DIAG-TEMP]
     setIsExiting(true);
     setPreloaderDone(true);
@@ -92,15 +98,11 @@ export function Preloader() {
       setIsVisible(false);
       markDissolve("loader:exit-complete"); // [DIAG-TEMP]
     }, 620);
-  }, [clearTimers, setPreloaderDone]);
+  }, [clearTimers, releaseScrollLock, setPreloaderDone]);
 
   useEffect(() => {
     if (isLabRoute || !isVisible) {
-      if (typeof document !== "undefined") {
-        document.documentElement.style.overflow = "";
-        document.body.style.overflow = "";
-      }
-      useSceneStore.getState().setScrollLocked(false);
+      releaseScrollLock();
       setPreloaderDone(true);
       patchDissolveDiag({ preloaderDone: true }); // [DIAG-TEMP]
       return;
@@ -110,11 +112,7 @@ export function Preloader() {
 
     if (shouldBypassPreloader()) {
       markDissolve("loader:skipped"); // [DIAG-TEMP]
-      if (typeof document !== "undefined") {
-        document.documentElement.style.overflow = "";
-        document.body.style.overflow = "";
-      }
-      useSceneStore.getState().setScrollLocked(false);
+      releaseScrollLock();
       animFrame = requestAnimationFrame(() => {
         finishedRef.current = true;
         setIsVisible(false);
@@ -126,12 +124,29 @@ export function Preloader() {
       return () => cancelAnimationFrame(animFrame);
     }
 
-    // Lock scroll while loader covers viewport; unlock identically with reveal start
+    // Lock scroll cleanly while loader covers viewport; unlock identically with reveal start
     if (typeof document !== "undefined") {
       document.documentElement.style.overflow = "hidden";
+      document.documentElement.style.height = "100%";
       document.body.style.overflow = "hidden";
+      document.body.style.height = "100%";
+      if (window.scrollY > 0) window.scrollTo(0, 0);
     }
     useSceneStore.getState().setScrollLocked(true);
+
+    const blockScrollWhileLocked = (e: Event) => {
+      if (useSceneStore.getState().scrollLocked) {
+        e.preventDefault();
+      }
+    };
+    const clampScrollTopWhileLocked = () => {
+      if (useSceneStore.getState().scrollLocked && window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+    };
+    window.addEventListener("wheel", blockScrollWhileLocked, { passive: false });
+    window.addEventListener("touchmove", blockScrollWhileLocked, { passive: false });
+    window.addEventListener("scroll", clampScrollTopWhileLocked, { passive: true });
 
     markDissolve("loader:start"); // [DIAG-TEMP]
     const startTime = performance.now();
@@ -191,14 +206,13 @@ export function Preloader() {
     return () => {
       cancelAnimationFrame(animFrame);
       window.removeEventListener("keydown", handleKeyDown);
-      if (typeof document !== "undefined") {
-        document.documentElement.style.overflow = "";
-        document.body.style.overflow = "";
-      }
-      useSceneStore.getState().setScrollLocked(false);
+      window.removeEventListener("wheel", blockScrollWhileLocked);
+      window.removeEventListener("touchmove", blockScrollWhileLocked);
+      window.removeEventListener("scroll", clampScrollTopWhileLocked);
+      releaseScrollLock();
       clearTimers();
     };
-  }, [clearTimers, handleFinish, isLabRoute, isVisible, setPreloaderDone]);
+  }, [clearTimers, handleFinish, isLabRoute, isVisible, releaseScrollLock, setPreloaderDone]);
 
   if (isLabRoute || !isVisible) {
     return null;

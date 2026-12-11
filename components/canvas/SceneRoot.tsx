@@ -32,10 +32,7 @@ const DynamicHeroBlob = dynamic(
   () => import("@/components/canvas/HeroBlob").then((m) => m.HeroBlob),
   { ssr: false }
 );
-const DynamicPortraitDissolve = dynamic(
-  () => import("@/components/canvas/PortraitDissolve").then((m) => m.PortraitDissolve),
-  { ssr: false }
-);
+import { PortraitDissolve } from "@/components/canvas/PortraitDissolve";
 
 function ResponsiveSceneCamera({ isDesktop }: { isDesktop: boolean }) {
   const { camera } = useThree();
@@ -65,6 +62,8 @@ export function SceneRoot() {
   const gpuProfile = useGpuTier();
   const reducedMotion = useReducedMotion();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const preloaderDone = useSceneStore((s) => s.preloaderDone);
+  const portraitDissolveReady = useSceneStore((s) => s.portraitDissolveReady);
   const activeSection = useSceneStore((s) => s.activeSection);
   const webglFailed = useSceneStore((s) => s.webglFailed);
   const motionEnabled = useSceneStore((s) => s.motionEnabled);
@@ -225,7 +224,12 @@ export function SceneRoot() {
   const mountHeroPortrait = isHomeRoute && (heroInView || activeSection === "hero" || activeSection === "about");
 
   const showAboutSphere = isHomeRoute && activeSection === "about";
-  const mountAboutSphere = isHomeRoute && (activeSection === "about" || activeSection === "hero" || activeSection === "projects");
+  // Defer Section 02 ContourSphere download/compile until Hero PortraitDissolve is warmed so startup is contention-free
+  const mountAboutSphere =
+    isHomeRoute &&
+    (activeSection === "about" ||
+      activeSection === "projects" ||
+      (preloaderDone && portraitDissolveReady));
 
   const showProjectReveal = isHomeRoute && activeSection === "projects" && isDesktop;
   const mountProjectReveal =
@@ -328,7 +332,7 @@ export function SceneRoot() {
 
               {/* Hero GPU Point-Cloud Portrait Dissolve synced to #hero-portrait-stage */}
               {mountHeroPortrait && (
-                <DynamicPortraitDissolve
+                <PortraitDissolve
                   tier={gpuProfile.tier}
                   isMobile={!isDesktop}
                   reducedMotion={reducedMotion}
