@@ -85,8 +85,8 @@ export function Hero() {
         const stage = rotaryStageRef.current;
         if (!stage) return;
         const dialFade = Math.max(0.16, 1 - Math.min(0.84, progress * 1.35));
-        // Engage particle cross-fade immediately on any non-zero scroll (> ~1 px, 120 ms CSS linear transition)
-        const dissolveMix = progress > 0.0005 ? 1 : 0;
+        // Engage particle cross-fade immediately on any non-zero scroll (> 0.0001, even 1 px), 120 ms CSS linear transition
+        const dissolveMix = progress > 0.0001 ? 1 : 0;
         stage.style.setProperty("--dial-scroll-fade", dialFade.toFixed(3));
         stage.style.setProperty("--portrait-dissolve-mix", String(dissolveMix));
         stage.style.setProperty("--hero-static-scroll", Math.min(1, progress * 1.4).toFixed(3));
