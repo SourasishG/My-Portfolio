@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Canvas, useThree } from "@react-three/fiber";
+import * as THREE from "three";
 import { CanvasErrorBoundary } from "@/components/canvas/CanvasErrorBoundary";
 import { GrainOverlay } from "@/components/canvas/GrainOverlay";
 import { useGpuTier } from "@/hooks/useGpuTier";
@@ -298,10 +299,39 @@ export function SceneRoot() {
               camera={{ position: [0, 0, isDesktop ? 5.05 : 6.75], fov: 42 }}
               dpr={[1, 1.5]}
               frameloop={tabHidden ? "never" : "always"}
-              gl={{
-                antialias: true,
-                alpha: true,
-                powerPreference: "high-performance",
+              gl={(defaultProps) => {
+                const canvas = defaultProps.canvas;
+                const attrs: WebGLContextAttributes = {
+                  antialias: true,
+                  alpha: true,
+                  powerPreference: "high-performance",
+                };
+                if ("getContext" in canvas) {
+                  const ctx =
+                    (canvas.getContext("webgl2", attrs) as WebGL2RenderingContext | null) ||
+                    (canvas.getContext("webgl", attrs) as WebGLRenderingContext | null);
+                  if (!ctx) {
+                    queueMicrotask(() => {
+                      setWebglFailed(true);
+                      setDissolveStatus("na");
+                    });
+                    // Return a pending Promise cast as Renderer so R3F unmount cleanup exits cleanly without console noise
+                    return new Promise<THREE.WebGLRenderer>(() => {}) as unknown as THREE.WebGLRenderer;
+                  }
+                  return new THREE.WebGLRenderer({
+                    ...defaultProps,
+                    context: ctx,
+                    antialias: true,
+                    alpha: true,
+                    powerPreference: "high-performance",
+                  });
+                }
+                return new THREE.WebGLRenderer({
+                  ...defaultProps,
+                  antialias: true,
+                  alpha: true,
+                  powerPreference: "high-performance",
+                });
               }}
               onCreated={({ gl }) => {
                 markDissolve("canvas:created"); // [DIAG-TEMP]
@@ -393,12 +423,14 @@ export function SceneRoot() {
                 />
               )}
 
-              {/* S8 — Subtle Global Grain & Vignette */}
-              <GrainOverlay
-                enabled={gpuProfile.tier === "high" || isDesktop}
-                grainOpacity={0.036}
-                vignetteStrength={0.1}
-              />
+              {/* S8 — Subtle Global Grain & Vignette (wait until Hero PortraitDissolve finishes frame 1 on Home) */}
+              {(!isHomeRoute || portraitDissolveReady) && (
+                <GrainOverlay
+                  enabled={gpuProfile.tier === "high" || isDesktop}
+                  grainOpacity={0.036}
+                  vignetteStrength={0.1}
+                />
+              )}
             </Canvas>
           </CanvasErrorBoundary>
         </div>

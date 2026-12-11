@@ -177,6 +177,9 @@ export function SmoothScrollProvider({
         } else {
           lenis.resize();
           lenis.start();
+          if (!window.location.hash && window.scrollY <= 2) {
+            lenis.scrollTo(0, { immediate: true });
+          }
           ScrollTrigger.refresh();
         }
       });

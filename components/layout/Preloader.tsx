@@ -70,9 +70,6 @@ export function Preloader() {
       document.documentElement.style.height = "";
       document.body.style.overflow = "";
       document.body.style.height = "";
-      if (!window.location.hash && window.scrollY !== 0) {
-        window.scrollTo(0, 0);
-      }
     }
     useSceneStore.getState().setScrollLocked(false);
   }, []);
@@ -89,6 +86,15 @@ export function Preloader() {
     setProgress(100);
     playAtmosphericChime(620);
 
+    // Clamp any residual scroll offset strictly while unlocking from the loader, never after exit
+    if (
+      typeof window !== "undefined" &&
+      useSceneStore.getState().scrollLocked &&
+      !window.location.hash &&
+      window.scrollY !== 0
+    ) {
+      window.scrollTo(0, 0);
+    }
     // Release scroll lock & reveal controls in the exact frame exit starts (zero swallowed wheel/scroll input)
     releaseScrollLock();
     markDissolve("scroll:unlocked"); // [DIAG-TEMP]

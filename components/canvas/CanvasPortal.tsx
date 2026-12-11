@@ -41,9 +41,15 @@ export function CanvasPortal() {
       return;
     }
 
-    if (!canMount || !motionEnabled) {
-      useSceneStore.getState().setDissolveStatus("na");
+    const store = useSceneStore.getState();
+    const clientCanMount = getCanMountClient();
+    if (!clientCanMount || !motionEnabled) {
+      store.setDissolveStatus("na");
       return;
+    }
+
+    if (!store.portraitDissolveReady && store.dissolveStatus === "na") {
+      store.setDissolveStatus("pending");
     }
 
     let cancelled = false;
