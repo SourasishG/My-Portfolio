@@ -9,6 +9,7 @@ import { PersistentFrame } from "@/components/layout/PersistentFrame";
 import { Preloader } from "@/components/layout/Preloader";
 import { SmoothScrollProvider } from "@/components/layout/SmoothScrollProvider";
 import { SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
+import { resolveSiteUrl } from "@/lib/siteUrl";
 import "@/styles/globals.scss";
 
 const geistSans = Geist({
@@ -32,12 +33,23 @@ const instrumentSerif = Instrument_Serif({
   preload: false,
 });
 
-const rawSiteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+const rawSiteUrl = resolveSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(rawSiteUrl),
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   title: {
     default: "Sourasish Ghosh — Full-Stack Developer | SIGNAL",
     template: "%s | Sourasish Ghosh — SIGNAL",
@@ -61,6 +73,7 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     type: "website",
+    url: "/",
     locale: "en_IN",
     siteName: "SIGNAL — Sourasish Ghosh",
     title: "Sourasish Ghosh — Full-Stack Developer",

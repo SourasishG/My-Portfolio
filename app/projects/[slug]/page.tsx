@@ -26,7 +26,11 @@ export async function generateMetadata({
   return {
     title: `${project.name} — Case Study`,
     description: project.tagline,
+    alternates: {
+      canonical: `/projects/${project.slug}`,
+    },
     openGraph: {
+      url: `/projects/${project.slug}`,
       title: `${project.name} — Sourasish Ghosh Case Study`,
       description: project.tagline,
       images: [

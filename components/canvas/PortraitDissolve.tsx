@@ -8,7 +8,12 @@ import {
   PORTRAIT_DISSOLVE_PALETTE,
   PORTRAIT_DISSOLVE_PHASES,
 } from "@/content/dissolveConfig";
-import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
+import {
+  DissolveTexturePack,
+  getCachedDissolveTextures,
+  prewarmDissolveResources,
+  resetCachedDissolveTextures,
+} from "@/lib/dissolvePrewarm";
 import { GpuTierLevel, useSceneStore } from "@/lib/store";
 import vertexShader from "@/shaders/portraitDissolve.vert.glsl";
 import fragmentShader from "@/shaders/portraitDissolve.frag.glsl";
@@ -85,8 +90,6 @@ function buildDissolveLatticeGeometry(cols: number, rows: number): THREE.BufferG
   return geometry;
 }
 
-markDissolve("dissolve:chunk-loaded"); // [DIAG-TEMP]
-
 export function PortraitDissolve({
   tier = "high",
   isMobile = false,
@@ -105,9 +108,12 @@ export function PortraitDissolve({
   const materialRef = useRef<THREE.ShaderMaterial>(null);
   const anchorElRef = useRef<HTMLElement | null>(null);
   const smoothProgressRef = useRef(0);
+  const crossfadeRef = useRef(allowRestVisible ? 1 : 0);
+  const hasSyncedFirstScrollRef = useRef(false);
   const smoothPointerRef = useRef(new THREE.Vector2(0, 0));
   const readySignaledRef = useRef(false);
-  const firstGpuDrawRef = useRef(false); // [DIAG-TEMP]
+  const texturesBoundRef = useRef(false);
+  const warmRenderPendingRef = useRef(false);
   const onReadyRef = useRef(onReady);
   const onDisposeRef = useRef(onDispose);
 
@@ -116,6 +122,9 @@ export function PortraitDissolve({
     onDisposeRef.current = onDispose;
   }, [onReady, onDispose]);
 
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  const camera = useThree((state) => state.camera);
   const glPixelRatio = useThree((state) => state.gl.getPixelRatio());
   const glDomElement = useThree((state) => state.gl.domElement);
   const gridSpec = useMemo(() => getDissolveGridSpec(tier, isMobile), [tier, isMobile]);
@@ -125,43 +134,24 @@ export function PortraitDissolve({
     [gridSpec.cols, gridSpec.rows]
   );
 
-  // Load 4 compact derived textures lazily on client mount and dispose strictly on unmount
-  const { colorTexture, luminanceTexture, alphaTexture, weightTexture } = useMemo(() => {
-    const loader = new THREE.TextureLoader();
-
-    const color = loader.load("/images/profile/portrait-colour-diffuse.webp");
-    color.minFilter = THREE.LinearMipmapLinearFilter;
-    color.magFilter = THREE.LinearFilter;
-    color.wrapS = THREE.ClampToEdgeWrapping;
-    color.wrapT = THREE.ClampToEdgeWrapping;
-
-    const lum = loader.load("/images/profile/portrait-luminance.webp");
-    lum.minFilter = THREE.LinearMipmapLinearFilter;
-    lum.magFilter = THREE.LinearFilter;
-    lum.wrapS = THREE.ClampToEdgeWrapping;
-    lum.wrapT = THREE.ClampToEdgeWrapping;
-
-    const alpha = loader.load("/images/profile/portrait-alpha.webp");
-    alpha.minFilter = THREE.LinearFilter;
-    alpha.magFilter = THREE.LinearFilter;
-    alpha.generateMipmaps = false;
-    alpha.wrapS = THREE.ClampToEdgeWrapping;
-    alpha.wrapT = THREE.ClampToEdgeWrapping;
-
-    const weight = loader.load("/images/profile/portrait-weight.webp");
-    weight.minFilter = THREE.LinearFilter;
-    weight.magFilter = THREE.LinearFilter;
-    weight.generateMipmaps = false;
-    weight.wrapS = THREE.ClampToEdgeWrapping;
-    weight.wrapT = THREE.ClampToEdgeWrapping;
-
+  // 1x1 transparent placeholder textures keep initial ShaderMaterial valid before ImageBitmap pack binds
+  const fallbackPlaceholders = useMemo(() => {
+    const makeOnePx = () => {
+      const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat);
+      t.needsUpdate = true;
+      return t;
+    };
     return {
-      colorTexture: color,
-      luminanceTexture: lum,
-      alphaTexture: alpha,
-      weightTexture: weight,
+      colorTexture: makeOnePx(),
+      luminanceTexture: makeOnePx(),
+      alphaTexture: makeOnePx(),
+      weightTexture: makeOnePx(),
     };
   }, []);
+
+  const initialPack = useMemo(() => getCachedDissolveTextures() ?? fallbackPlaceholders, [
+    fallbackPlaceholders,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -172,20 +162,79 @@ export function PortraitDissolve({
   useEffect(() => {
     return () => {
       readySignaledRef.current = false;
-      colorTexture.dispose();
-      luminanceTexture.dispose();
-      alphaTexture.dispose();
-      weightTexture.dispose();
+      texturesBoundRef.current = false;
+      warmRenderPendingRef.current = false;
+      hasSyncedFirstScrollRef.current = false;
+      fallbackPlaceholders.colorTexture.dispose();
+      fallbackPlaceholders.luminanceTexture.dispose();
+      fallbackPlaceholders.alphaTexture.dispose();
+      fallbackPlaceholders.weightTexture.dispose();
+      resetCachedDissolveTextures();
       onDisposeRef.current?.();
     };
-  }, [colorTexture, luminanceTexture, alphaTexture, weightTexture]);
+  }, [fallbackPlaceholders]);
+
+  // Decode off-main-thread (`createImageBitmap`), upload to GPU, and pre-compile GLSL in separate micro-tasks under the loader
+  useEffect(() => {
+    let cancelled = false;
+    let raf1 = 0;
+    let raf2 = 0;
+
+    const bindAndWarm = (pack: DissolveTexturePack) => {
+      if (cancelled) return;
+
+      raf1 = window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        const mat = materialRef.current;
+        if (!mat) return;
+
+        mat.uniforms.uColorMap.value = pack.colorTexture;
+        mat.uniforms.uLuminanceMap.value = pack.luminanceTexture;
+        mat.uniforms.uAlphaMap.value = pack.alphaTexture;
+        mat.uniforms.uWeightMap.value = pack.weightTexture;
+
+        gl.initTexture(pack.colorTexture);
+        gl.initTexture(pack.luminanceTexture);
+        gl.initTexture(pack.alphaTexture);
+        gl.initTexture(pack.weightTexture);
+
+        raf2 = window.requestAnimationFrame(() => {
+          if (cancelled) return;
+          const pts = pointsRef.current;
+          if (!pts) return;
+          // Temporarily visible with uRestFadeIn=0 so shader compiles + 1 warm frame draws invisibly under loader
+          pts.visible = true;
+          gl.compile(scene, camera);
+          texturesBoundRef.current = true;
+          warmRenderPendingRef.current = true;
+        });
+      });
+    };
+
+    const cached = getCachedDissolveTextures();
+    if (cached) {
+      bindAndWarm(cached);
+    } else {
+      void prewarmDissolveResources().then(bindAndWarm).catch(() => {
+        if (!cancelled) {
+          useSceneStore.getState().setDissolveStatus("na");
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [gl, scene, camera]);
 
   const uniforms = useMemo(
     () => ({
-      uColorMap: { value: colorTexture },
-      uLuminanceMap: { value: luminanceTexture },
-      uAlphaMap: { value: alphaTexture },
-      uWeightMap: { value: weightTexture },
+      uColorMap: { value: initialPack.colorTexture },
+      uLuminanceMap: { value: initialPack.luminanceTexture },
+      uAlphaMap: { value: initialPack.alphaTexture },
+      uWeightMap: { value: initialPack.weightTexture },
       uProgress: { value: 0 },
       uRestFadeIn: { value: allowRestVisible ? 1 : 0 },
       uTime: { value: 0 },
@@ -209,10 +258,7 @@ export function PortraitDissolve({
       uCyanRim: { value: new THREE.Color(PORTRAIT_DISSOLVE_PALETTE.cyanRim) },
     }),
     [
-      colorTexture,
-      luminanceTexture,
-      alphaTexture,
-      weightTexture,
+      initialPack,
       allowRestVisible,
       gridSpec.basePointScale,
       gridSpec.dprCap,
@@ -229,54 +275,59 @@ export function PortraitDissolve({
     const mat = materialRef.current;
     if (!points || !mat) return;
 
-    if (!visible || reducedMotion) {
+    const needsWarmDraw = warmRenderPendingRef.current && !readySignaledRef.current;
+
+    if (reducedMotion || !texturesBoundRef.current || (!visible && !needsWarmDraw)) {
       points.visible = false;
       return;
     }
 
-    // Signal readiness once all textures finish decoding, even before scrolling
-    if (
-      !readySignaledRef.current &&
-      colorTexture.image &&
-      luminanceTexture.image &&
-      alphaTexture.image &&
-      weightTexture.image
-    ) {
-      markDissolve("textures:decoded"); // [DIAG-TEMP]
-      readySignaledRef.current = true;
-      onReadyRef.current?.();
-    }
-
     const clampedDelta = Math.min(delta, 0.05);
     const storeState = useSceneStore.getState();
-    const targetProgress =
-      labProgressOverride !== undefined ? labProgressOverride : storeState.heroMorph;
 
-    // Smooth scrub damping prevents snapping on fast scroll jumps while keeping responsive lock
-    smoothProgressRef.current = THREE.MathUtils.damp(
-      smoothProgressRef.current,
-      THREE.MathUtils.clamp(targetProgress, 0, 1),
-      10,
-      clampedDelta
-    );
+    // Compute progress directly as a pure function of current scrollY every frame (zero delay if scrolled early)
+    let targetProgress = 0;
+    if (labProgressOverride !== undefined) {
+      targetProgress = THREE.MathUtils.clamp(labProgressOverride, 0, 1);
+    } else if (typeof window !== "undefined") {
+      const bounds = storeState.heroBounds;
+      targetProgress = THREE.MathUtils.clamp(
+        (Math.max(0, window.scrollY) - bounds.start) / Math.max(1, bounds.range),
+        0,
+        1
+      );
+    }
 
-    const restFadeIn = allowRestVisible
-      ? 1.0
-      : THREE.MathUtils.smoothstep(smoothProgressRef.current, 0.015, 0.125);
+    // Snap instantaneously on first non-zero scroll from rest or first mount so 1 px scrolls respond on Frame 1
+    const wasAtRest = smoothProgressRef.current <= 0.0001 && crossfadeRef.current <= 0.001;
+    if ((!hasSyncedFirstScrollRef.current && readySignaledRef.current) || (wasAtRest && targetProgress > 0.0001)) {
+      hasSyncedFirstScrollRef.current = true;
+      smoothProgressRef.current = targetProgress;
+    } else {
+      const alpha = 1 - Math.exp(-clampedDelta * 22);
+      smoothProgressRef.current += (targetProgress - smoothProgressRef.current) * alpha;
+    }
+
+    // Smooth ~120ms crossfade whenever uProgress > 0 (even 1 px scroll, zero deadzone)
+    const wantsParticles = allowRestVisible || targetProgress > 0.0001 || smoothProgressRef.current > 0.0001;
+    if (allowRestVisible) {
+      crossfadeRef.current = 1.0;
+    } else if (wantsParticles) {
+      crossfadeRef.current = Math.min(1.0, crossfadeRef.current + clampedDelta / 0.12);
+    } else {
+      crossfadeRef.current = Math.max(0.0, crossfadeRef.current - clampedDelta / 0.12);
+      if (crossfadeRef.current <= 0.001) {
+        smoothProgressRef.current = 0;
+      }
+    }
+    const restFadeIn = needsWarmDraw ? 0.0 : crossfadeRef.current;
 
     if (
-      (!allowRestVisible && restFadeIn <= 0.002 && targetProgress <= 0.015) ||
-      (smoothProgressRef.current >= 0.996 && targetProgress >= 0.996)
+      !needsWarmDraw &&
+      ((!allowRestVisible && restFadeIn <= 0.001 && targetProgress <= 0.0001) ||
+        (smoothProgressRef.current >= 0.996 && targetProgress >= 0.996))
     ) {
       points.visible = false;
-      patchDissolveDiag({
-        uProgress: Number(smoothProgressRef.current.toFixed(4)),
-        targetProgress: Number(targetProgress.toFixed(4)),
-        restFadeIn: Number(restFadeIn.toFixed(4)),
-        pointsVisible: false,
-        isDissolveActive: readySignaledRef.current,
-        scrollY: typeof window !== "undefined" ? window.scrollY : 0,
-      }); // [DIAG-TEMP]
       return;
     }
 
@@ -361,26 +412,14 @@ export function PortraitDissolve({
     u.uProgress.value = smoothProgressRef.current;
     u.uRestFadeIn.value = restFadeIn;
 
-    if (!firstGpuDrawRef.current) {
+    if (!readySignaledRef.current) {
       points.onAfterRender = () => {
-        if (firstGpuDrawRef.current) return;
-        firstGpuDrawRef.current = true;
-        markDissolve("textures:uploaded"); // [DIAG-TEMP]
-        markDissolve("shader:compiled"); // [DIAG-TEMP]
-        markDissolve("pointcloud:first-frame"); // [DIAG-TEMP]
+        if (readySignaledRef.current) return;
+        readySignaledRef.current = true;
+        warmRenderPendingRef.current = false;
+        onReadyRef.current?.();
       };
     }
-    if (smoothProgressRef.current > 0.0001) {
-      markDissolve("uProgress:first-nonzero"); // [DIAG-TEMP]
-    }
-    patchDissolveDiag({
-      uProgress: Number(smoothProgressRef.current.toFixed(4)),
-      targetProgress: Number(targetProgress.toFixed(4)),
-      restFadeIn: Number(restFadeIn.toFixed(4)),
-      pointsVisible: true,
-      isDissolveActive: readySignaledRef.current,
-      scrollY: typeof window !== "undefined" ? window.scrollY : 0,
-    }); // [DIAG-TEMP]
     (u.uPointer.value as THREE.Vector2).copy(smoothPointerRef.current);
     u.uPointerStrength.value = gridSpec.enablePointer ? 1.0 : 0.0;
     u.uDotPitchPx.value = Math.max(1.5, dotPitchPx);

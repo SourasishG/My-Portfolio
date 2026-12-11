@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { markDissolve } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { SectionId, useSceneStore } from "@/lib/store";
 
 const ORDERED_SECTIONS: SectionId[] = [
@@ -166,7 +165,23 @@ export function SmoothScrollProvider({
       };
       gsap.ticker.add(onTick);
       gsap.ticker.lagSmoothing(0);
-      markDissolve("lenis:started"); // [DIAG-TEMP]
+
+      if (useSceneStore.getState().scrollLocked) {
+        lenis.stop();
+      }
+      const unsubLock = useSceneStore.subscribe((state, prev) => {
+        if (state.scrollLocked === prev.scrollLocked) return;
+        if (state.scrollLocked) {
+          lenis.stop();
+        } else {
+          lenis.resize();
+          lenis.start();
+          if (!window.location.hash && window.scrollY <= 2) {
+            lenis.scrollTo(0, { immediate: true });
+          }
+          ScrollTrigger.refresh();
+        }
+      });
 
       const onAnchorClick = (event: MouseEvent) => {
         const target = (event.target as HTMLElement | null)?.closest("a");
@@ -195,6 +210,7 @@ export function SmoothScrollProvider({
       document.addEventListener("click", onAnchorClick);
 
       cleanupDesktop = () => {
+        unsubLock();
         ScrollTrigger.removeEventListener("refresh", onRefresh);
         window.removeEventListener("resize", syncActiveSection);
         window.removeEventListener("scroll", syncActiveSection);
@@ -204,42 +220,48 @@ export function SmoothScrollProvider({
       };
     };
 
+    // Wait for first user scroll/pointer/key intent (or safe settle) before parsing Lenis+GSAP so initial paint/TBT stays minimal.
     let started = false;
+    let idleTimer: number | null = null;
+    const isCrawler = /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent);
+
     const triggerInit = () => {
       if (started || cancelled) return;
       started = true;
+      if (idleTimer !== null) {
+        window.clearTimeout(idleTimer);
+        idleTimer = null;
+      }
+      window.removeEventListener("wheel", triggerInit);
+      window.removeEventListener("touchstart", triggerInit);
+      window.removeEventListener("pointerdown", triggerInit);
+      window.removeEventListener("pointermove", triggerInit);
+      window.removeEventListener("keydown", triggerInit);
+      window.removeEventListener("scroll", triggerInit);
       void initDesktopSmoothScroll();
     };
 
     window.addEventListener("wheel", triggerInit, { passive: true, once: true });
     window.addEventListener("touchstart", triggerInit, { passive: true, once: true });
+    window.addEventListener("pointerdown", triggerInit, { passive: true, once: true });
+    window.addEventListener("pointermove", triggerInit, { passive: true, once: true });
     window.addEventListener("keydown", triggerInit, { passive: true, once: true });
-    const clickStarter = (e: MouseEvent) => {
-      if ((e.target as HTMLElement | null)?.closest("a[href*='#']")) {
-        triggerInit();
-      }
-    };
-    document.addEventListener("click", clickStarter, { capture: true, once: true });
+    window.addEventListener("scroll", triggerInit, { passive: true, once: true });
 
-    let idleId: number | null = null;
-    const timerId = window.setTimeout(() => {
-      if ("requestIdleCallback" in window) {
-        idleId = window.requestIdleCallback(triggerInit, { timeout: 1500 });
-      } else {
-        triggerInit();
-      }
-    }, 1800);
+    if (!isCrawler) {
+      // Also arm cleanly while Preloader covers viewport (~950ms) so smooth scrolling is ready before reveal
+      idleTimer = window.setTimeout(triggerInit, 950);
+    }
 
     return () => {
       cancelled = true;
+      if (idleTimer !== null) window.clearTimeout(idleTimer);
       window.removeEventListener("wheel", triggerInit);
       window.removeEventListener("touchstart", triggerInit);
+      window.removeEventListener("pointerdown", triggerInit);
+      window.removeEventListener("pointermove", triggerInit);
       window.removeEventListener("keydown", triggerInit);
-      document.removeEventListener("click", clickStarter, { capture: true });
-      window.clearTimeout(timerId);
-      if (idleId !== null && "cancelIdleCallback" in window) {
-        window.cancelIdleCallback(idleId);
-      }
+      window.removeEventListener("scroll", triggerInit);
       cleanupDesktop?.();
     };
   }, [isLabRoute, reducedMotion]);

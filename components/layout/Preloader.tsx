@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { playAtmosphericChime, playRotaryTick } from "@/lib/sound";
-import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { useSceneStore } from "@/lib/store";
 import styles from "./Preloader.module.scss";
 
@@ -64,10 +63,19 @@ export function Preloader() {
     }
   }, []);
 
+  const releaseScrollLock = useCallback(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.style.overflow = "";
+      document.documentElement.style.height = "";
+      document.body.style.overflow = "";
+      document.body.style.height = "";
+    }
+    useSceneStore.getState().setScrollLocked(false);
+  }, []);
+
   const handleFinish = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
-    markDissolve("loader:100"); // [DIAG-TEMP]
     try {
       sessionStorage.setItem("signal_preloader_seen", "1");
     } catch {
@@ -76,68 +84,109 @@ export function Preloader() {
     setProgress(100);
     playAtmosphericChime(620);
 
+    // Clamp any residual scroll offset strictly while unlocking from the loader, never after exit
+    if (
+      typeof window !== "undefined" &&
+      useSceneStore.getState().scrollLocked &&
+      !window.location.hash &&
+      window.scrollY !== 0
+    ) {
+      window.scrollTo(0, 0);
+    }
+    // Release scroll lock & reveal controls in the exact frame exit starts (zero swallowed wheel/scroll input)
+    releaseScrollLock();
+    setIsExiting(true);
+    setPreloaderDone(true);
+
     clearTimers();
-    exitTimerRef.current = setTimeout(() => {
-      setIsExiting(true);
-      doneTimerRef.current = setTimeout(() => {
-        setIsVisible(false);
-        setPreloaderDone(true);
-        markDissolve("loader:exit-complete"); // [DIAG-TEMP]
-        markDissolve("scroll:unlocked"); // [DIAG-TEMP]
-        patchDissolveDiag({ preloaderDone: true }); // [DIAG-TEMP]
-      }, 620);
-    }, 140);
-  }, [clearTimers, setPreloaderDone]);
+    doneTimerRef.current = setTimeout(() => {
+      setIsVisible(false);
+    }, 620);
+  }, [clearTimers, releaseScrollLock, setPreloaderDone]);
 
   useEffect(() => {
     if (isLabRoute || !isVisible) {
+      releaseScrollLock();
       setPreloaderDone(true);
-      patchDissolveDiag({ preloaderDone: true }); // [DIAG-TEMP]
       return;
     }
 
     let animFrame = 0;
 
     if (shouldBypassPreloader()) {
-      markDissolve("loader:skipped"); // [DIAG-TEMP]
+      releaseScrollLock();
       animFrame = requestAnimationFrame(() => {
         finishedRef.current = true;
         setIsVisible(false);
         setPreloaderDone(true);
-        markDissolve("loader:exit-complete"); // [DIAG-TEMP]
-        markDissolve("scroll:unlocked"); // [DIAG-TEMP]
-        patchDissolveDiag({ preloaderDone: true }); // [DIAG-TEMP]
       });
       return () => cancelAnimationFrame(animFrame);
     }
 
-    markDissolve("loader:start"); // [DIAG-TEMP]
+    // Lock scroll cleanly while loader covers viewport; unlock identically with reveal start
+    if (typeof document !== "undefined") {
+      document.documentElement.style.overflow = "hidden";
+      document.documentElement.style.height = "100%";
+      document.body.style.overflow = "hidden";
+      document.body.style.height = "100%";
+      if (window.scrollY > 0) window.scrollTo(0, 0);
+    }
+    useSceneStore.getState().setScrollLocked(true);
+
+    const blockScrollWhileLocked = (e: Event) => {
+      if (useSceneStore.getState().scrollLocked) {
+        e.preventDefault();
+      }
+    };
+    const clampScrollTopWhileLocked = () => {
+      if (useSceneStore.getState().scrollLocked && window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+    };
+    window.addEventListener("wheel", blockScrollWhileLocked, { passive: false });
+    window.addEventListener("touchmove", blockScrollWhileLocked, { passive: false });
+    window.addEventListener("scroll", clampScrollTopWhileLocked, { passive: true });
+
     const startTime = performance.now();
-    const duration = 1650;
+    const minDuration = 1650;
+    const hardCapMs = 4500;
+    let warnedCap = false;
 
     const tick = (now: number) => {
       const elapsed = now - startTime;
-      const linearRatio = Math.min(1, elapsed / duration);
+      const linearRatio = Math.min(1, elapsed / minDuration);
       const curvedProgress =
         linearRatio < 0.5
           ? 2 * linearRatio * linearRatio
           : 1 - Math.pow(-2 * linearRatio + 2, 2) / 2;
 
-      const currentVal = Math.floor(curvedProgress * 100);
+      const dissolveStatus = useSceneStore.getState().dissolveStatus;
+      const canFinish = dissolveStatus === "ready" || dissolveStatus === "na";
 
-      if (currentVal - lastTickThresholdRef.current >= 24 && currentVal < 100) {
-        lastTickThresholdRef.current = currentVal;
+      // Ramp smoothly to 96% over minDuration, holding 97–99% cleanly until dissolve is warm (or 4.5s hard cap)
+      const visualTarget = canFinish
+        ? Math.floor(curvedProgress * 100)
+        : Math.min(99, Math.floor(curvedProgress * 96 + Math.min(3, Math.max(0, (elapsed - minDuration) / 800))));
+
+      if (visualTarget - lastTickThresholdRef.current >= 24 && visualTarget < 100) {
+        lastTickThresholdRef.current = visualTarget;
         playRotaryTick();
       }
 
-      if (currentVal !== lastRenderedProgressRef.current) {
-        lastRenderedProgressRef.current = currentVal;
-        setProgress(currentVal);
+      if (visualTarget !== lastRenderedProgressRef.current) {
+        lastRenderedProgressRef.current = visualTarget;
+        setProgress(visualTarget);
       }
 
-      if (linearRatio < 1 && !finishedRef.current) {
+      if ((linearRatio < 1 || !canFinish) && elapsed < hardCapMs && !finishedRef.current) {
         animFrame = requestAnimationFrame(tick);
       } else if (!finishedRef.current) {
+        if (!canFinish && !warnedCap && process.env.NODE_ENV !== "production") {
+          warnedCap = true;
+          console.warn(
+            "[Preloader] Reached 4.5s hard cap while portrait dissolve was still warming; revealing static portrait."
+          );
+        }
         handleFinish();
       }
     };
@@ -155,9 +204,13 @@ export function Preloader() {
     return () => {
       cancelAnimationFrame(animFrame);
       window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("wheel", blockScrollWhileLocked);
+      window.removeEventListener("touchmove", blockScrollWhileLocked);
+      window.removeEventListener("scroll", clampScrollTopWhileLocked);
+      releaseScrollLock();
       clearTimers();
     };
-  }, [clearTimers, handleFinish, isLabRoute, isVisible, setPreloaderDone]);
+  }, [clearTimers, handleFinish, isLabRoute, isVisible, releaseScrollLock, setPreloaderDone]);
 
   if (isLabRoute || !isVisible) {
     return null;

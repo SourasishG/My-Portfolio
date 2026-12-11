@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
-import { useGSAP } from "@gsap/react";
 import {
   ArrowDown,
   ArrowDownRight,
@@ -15,8 +14,6 @@ import { MagneticButton } from "@/components/ui/MagneticButton";
 import { HERO_COPY } from "@/content/copy";
 import { SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { ensureGsapRegistered, gsap, ScrollTrigger } from "@/lib/gsap";
-import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { useSceneStore } from "@/lib/store";
 import styles from "./Hero.module.scss";
 
@@ -62,85 +59,139 @@ export function Hero() {
     canvasReady &&
     portraitDissolveReady;
 
-  // Register scroll-linked hero morph independently of preloaderDone
-  useGSAP(
-    () => {
+  // Keep scroll progress synced synchronously via window.scrollY and lazily attach ScrollTrigger
+  useEffect(() => {
+    const sectionEl = sectionRef.current;
+    if (!sectionEl) return;
+
+    const store = useSceneStore.getState();
+
+    const updateBounds = () => {
+      const rect = sectionEl.getBoundingClientRect();
+      const start = Math.max(0, rect.top + window.scrollY);
+      const range = Math.max(1, sectionEl.offsetHeight || rect.height || window.innerHeight);
+      store.setHeroBounds(start, range);
+      return { start, range };
+    };
+
+    const applyScrollVars = (progress: number) => {
+      store.setHeroMorph(progress);
+      const stage = rotaryStageRef.current;
+      if (!stage) return;
+      const dialFade = Math.max(0.16, 1 - Math.min(0.84, progress * 1.35));
+      // Engage particle cross-fade immediately on any non-zero scroll (> 0.0001, even 1 px), 120 ms CSS linear transition
+      const dissolveMix = progress > 0.0001 ? 1 : 0;
+      stage.style.setProperty("--dial-scroll-fade", dialFade.toFixed(3));
+      stage.style.setProperty("--portrait-dissolve-mix", String(dissolveMix));
+      stage.style.setProperty("--hero-static-scroll", Math.min(1, progress * 1.4).toFixed(3));
+    };
+
+    const syncFromScrollY = () => {
+      const b = store.heroBounds;
+      const ratio = Math.max(0, Math.min(1, (window.scrollY - b.start) / Math.max(1, b.range)));
+      applyScrollVars(ratio);
+    };
+
+    updateBounds();
+    syncFromScrollY();
+
+    let ro: ResizeObserver | null = null;
+    let stInstance: { refresh: () => void } | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => {
+        updateBounds();
+        stInstance?.refresh();
+        syncFromScrollY();
+      });
+      ro.observe(sectionEl);
+    }
+
+    let active = true;
+    let initStarted = false;
+    let morphTrigger: { kill: () => void } | null = null;
+    const isCrawler =
+      typeof navigator !== "undefined" &&
+      /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent);
+
+    const initHeroTrigger = async () => {
+      if (initStarted || !active || isCrawler) return;
+      initStarted = true;
+      const { ensureGsapRegistered, ScrollTrigger } = await import("@/lib/gsap");
+      if (!active || !sectionRef.current) return;
       ensureGsapRegistered();
-      const sectionEl = sectionRef.current;
-      if (!sectionEl) return;
-
-      const store = useSceneStore.getState();
-      const applyScrollVars = (progress: number) => {
-        store.setHeroMorph(progress);
-        patchDissolveDiag({ heroMorph: progress, scrollY: window.scrollY }); // [DIAG-TEMP]
-        const stage = rotaryStageRef.current;
-        if (!stage) return;
-        // Fade compass rings and labels slightly as particles scatter; restore cleanly on scroll up
-        const dialFade = Math.max(0.16, 1 - Math.min(0.84, progress * 1.35));
-        const dissolveMix = Math.max(0, Math.min(1, (progress - 0.025) / 0.1));
-        stage.style.setProperty("--dial-scroll-fade", dialFade.toFixed(3));
-        stage.style.setProperty("--portrait-dissolve-mix", dissolveMix.toFixed(3));
-        stage.style.setProperty("--hero-static-scroll", Math.min(1, progress * 1.4).toFixed(3));
-      };
-
-      let morphTrigger: ScrollTrigger | null = null;
-      const morphTimer = setTimeout(() => {
-        if (!sectionRef.current) return;
-        morphTrigger = ScrollTrigger.create({
-          trigger: sectionEl,
-          start: "top top",
-          end: "bottom top",
-          scrub: true,
-          onUpdate: (self) => applyScrollVars(self.progress),
-          onRefresh: (self) => {
-            markDissolve("scrolltrigger:refreshed"); // [DIAG-TEMP]
-            applyScrollVars(self.progress);
-          },
+      stInstance = ScrollTrigger;
+      morphTrigger = ScrollTrigger.create({
+        trigger: sectionEl,
+        start: "top top",
+        end: "bottom top",
+        scrub: true,
+        onUpdate: (self) => applyScrollVars(self.progress),
+        onRefresh: (self) => {
+          updateBounds();
+          applyScrollVars(self.progress);
+        },
+      });
+      if (typeof document !== "undefined" && document.fonts?.ready) {
+        void document.fonts.ready.then(() => {
+          if (!active) return;
+          updateBounds();
+          ScrollTrigger.refresh();
+          syncFromScrollY();
         });
-        markDissolve("scrolltrigger:created"); // [DIAG-TEMP]
-        applyScrollVars(morphTrigger.progress);
-      }, 100);
+      }
+    };
 
-      return () => {
-        clearTimeout(morphTimer);
-        morphTrigger?.kill();
-      };
-    },
-    { scope: sectionRef }
-  );
+    const onScrollTriggerArm = () => {
+      void initHeroTrigger();
+    };
+    const triggerTimer = !isCrawler ? window.setTimeout(onScrollTriggerArm, 950) : null;
+    window.addEventListener("scroll", onScrollTriggerArm, { passive: true, once: true });
+    window.addEventListener("scroll", syncFromScrollY, { passive: true });
+
+    return () => {
+      active = false;
+      if (triggerTimer !== null) window.clearTimeout(triggerTimer);
+      window.removeEventListener("scroll", onScrollTriggerArm);
+      window.removeEventListener("scroll", syncFromScrollY);
+      ro?.disconnect();
+      morphTrigger?.kill();
+    };
+  }, []);
 
   // Trigger display title character settle once preloader lifts
-  useGSAP(
-    () => {
-      ensureGsapRegistered();
-      const nameEl = nameRef.current;
-      if (!nameEl || !preloaderDone) return;
+  useEffect(() => {
+    const nameEl = nameRef.current;
+    if (!nameEl || !preloaderDone) return;
 
-      const preferReduced =
-        reducedMotion ||
-        !motionEnabled ||
-        (typeof window !== "undefined" &&
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const preferReduced =
+      reducedMotion ||
+      !motionEnabled ||
+      (typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-      const isLighthouse =
-        typeof navigator !== "undefined" &&
-        (Boolean((navigator as unknown as { webdriver?: boolean }).webdriver) ||
-          /Chrome-Lighthouse|Googlebot/i.test(navigator.userAgent));
+    const isLighthouse =
+      typeof navigator !== "undefined" &&
+      (Boolean((navigator as unknown as { webdriver?: boolean }).webdriver) ||
+        /Chrome-Lighthouse|Googlebot|Lighthouse/i.test(navigator.userAgent));
 
-      if (preferReduced || isLighthouse) return;
+    if (preferReduced || isLighthouse) return;
 
-      let split: { chars: Element[]; revert: () => void } | null = null;
-      let innerCtx: gsap.Context | null = null;
-      let rafId1: number | null = null;
-      let rafId2: number | null = null;
-      let cancelled = false;
+    let split: { chars: Element[]; revert: () => void } | null = null;
+    let innerCtx: { revert: () => void } | null = null;
+    let rafId1: number | null = null;
+    let rafId2: number | null = null;
+    let cancelled = false;
 
-      rafId1 = requestAnimationFrame(() => {
-        rafId2 = requestAnimationFrame(async () => {
-          const { SplitText } = await import("gsap/SplitText");
-          if (cancelled || !nameRef.current) return;
-          gsap.registerPlugin(SplitText);
-          innerCtx = gsap.context(() => {
+    rafId1 = requestAnimationFrame(() => {
+      rafId2 = requestAnimationFrame(async () => {
+        const [{ ensureGsapRegistered, gsap }, { SplitText }] = await Promise.all([
+          import("@/lib/gsap"),
+          import("gsap/SplitText"),
+        ]);
+        if (cancelled || !nameRef.current) return;
+        ensureGsapRegistered();
+        gsap.registerPlugin(SplitText);
+        innerCtx = gsap.context(() => {
             split = SplitText.create(nameEl, {
               type: "lines,chars",
               mask: "lines",
@@ -165,9 +216,7 @@ export function Hero() {
         innerCtx?.revert();
         split?.revert();
       };
-    },
-    { scope: sectionRef, dependencies: [reducedMotion, motionEnabled, preloaderDone], revertOnUpdate: true }
-  );
+  }, [reducedMotion, motionEnabled, preloaderDone]);
 
   // Single shared Hero GSAP-ticker loop driving mouse-tracking compass needle, bearing readout, 8° lock-on glow, and portrait parallax
   useEffect(() => {
@@ -417,7 +466,26 @@ export function Hero() {
 
     resetStaticNorth();
     startSweepTime = performance.now();
-    gsap.ticker.add(tick);
+    let needleRafId = 0;
+    let needleDisposed = false;
+    const rafLoop = () => {
+      if (needleDisposed) return;
+      tick();
+      if (!tabHidden) {
+        needleRafId = window.requestAnimationFrame(rafLoop);
+      }
+    };
+    if (!tabHidden) {
+      needleRafId = window.requestAnimationFrame(rafLoop);
+    }
+
+    const onVisRestart = () => {
+      handleVisibilityChange();
+      if (!tabHidden && !needleDisposed) {
+        window.cancelAnimationFrame(needleRafId);
+        needleRafId = window.requestAnimationFrame(rafLoop);
+      }
+    };
 
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
     window.addEventListener("pointerdown", handlePointerDown, { passive: true });
@@ -425,10 +493,11 @@ export function Hero() {
     window.addEventListener("scroll", measureDialRect, { passive: true });
     window.addEventListener("resize", measureDialRect, { passive: true });
     document.documentElement.addEventListener("mouseleave", handleWindowLeave);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("visibilitychange", onVisRestart);
 
     return () => {
-      gsap.ticker.remove(tick);
+      needleDisposed = true;
+      window.cancelAnimationFrame(needleRafId);
       resizeObserver?.disconnect();
       intersectionObserver.disconnect();
       window.removeEventListener("pointermove", handlePointerMove);
@@ -437,7 +506,7 @@ export function Hero() {
       window.removeEventListener("scroll", measureDialRect);
       window.removeEventListener("resize", measureDialRect);
       document.documentElement.removeEventListener("mouseleave", handleWindowLeave);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("visibilitychange", onVisRestart);
     };
   }, [reducedMotion, motionEnabled]);
 

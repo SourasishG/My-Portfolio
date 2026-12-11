@@ -6,12 +6,13 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Canvas, useThree } from "@react-three/fiber";
+import * as THREE from "three";
 import { CanvasErrorBoundary } from "@/components/canvas/CanvasErrorBoundary";
 import { GrainOverlay } from "@/components/canvas/GrainOverlay";
 import { useGpuTier } from "@/hooks/useGpuTier";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
+import { prewarmDissolveResources } from "@/lib/dissolvePrewarm";
 import { useSceneStore } from "@/lib/store";
 import styles from "./SceneRoot.module.scss";
 
@@ -31,10 +32,7 @@ const DynamicHeroBlob = dynamic(
   () => import("@/components/canvas/HeroBlob").then((m) => m.HeroBlob),
   { ssr: false }
 );
-const DynamicPortraitDissolve = dynamic(
-  () => import("@/components/canvas/PortraitDissolve").then((m) => m.PortraitDissolve),
-  { ssr: false }
-);
+import { PortraitDissolve } from "@/components/canvas/PortraitDissolve";
 
 function ResponsiveSceneCamera({ isDesktop }: { isDesktop: boolean }) {
   const { camera } = useThree();
@@ -64,6 +62,8 @@ export function SceneRoot() {
   const gpuProfile = useGpuTier();
   const reducedMotion = useReducedMotion();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const preloaderDone = useSceneStore((s) => s.preloaderDone);
+  const portraitDissolveReady = useSceneStore((s) => s.portraitDissolveReady);
   const activeSection = useSceneStore((s) => s.activeSection);
   const webglFailed = useSceneStore((s) => s.webglFailed);
   const motionEnabled = useSceneStore((s) => s.motionEnabled);
@@ -71,14 +71,16 @@ export function SceneRoot() {
   const setUseStaticFallback = useSceneStore((s) => s.setUseStaticFallback);
   const setCanvasReady = useSceneStore((s) => s.setCanvasReady);
   const setPortraitDissolveReady = useSceneStore((s) => s.setPortraitDissolveReady);
+  const setDissolveStatus = useSceneStore((s) => s.setDissolveStatus);
   const setEarthReady = useSceneStore((s) => s.setEarthReady);
 
   useEffect(() => {
-    markDissolve("sceneroot:mounted"); // [DIAG-TEMP]
+    void prewarmDissolveResources();
   }, []);
 
   const [tabHidden, setTabHidden] = useState(false);
   const [heroInView, setHeroInView] = useState(true);
+  const [postRevealSettled, setPostRevealSettled] = useState(false);
   const cleanupContextListenersRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -110,10 +112,11 @@ export function SceneRoot() {
   }, [pathname]);
 
   useEffect(() => {
-    if (gpuProfile.ready && !gpuProfile.webglSupported) {
+    if (gpuProfile.ready && (!gpuProfile.webglSupported || !gpuProfile.webglViable)) {
       setWebglFailed(true);
+      setDissolveStatus("na");
     }
-  }, [gpuProfile.ready, gpuProfile.webglSupported, setWebglFailed]);
+  }, [gpuProfile.ready, gpuProfile.webglSupported, gpuProfile.webglViable, setWebglFailed, setDissolveStatus]);
 
   const shouldRenderCanvas =
     !isLabRoute &&
@@ -124,12 +127,24 @@ export function SceneRoot() {
     gpuProfile.webglViable;
 
   useEffect(() => {
+    if (reducedMotion || !motionEnabled || webglFailed) {
+      setDissolveStatus("na");
+    }
     if (!shouldRenderCanvas) {
       setCanvasReady(false);
       setPortraitDissolveReady(false);
       setEarthReady(false);
     }
-  }, [shouldRenderCanvas, setCanvasReady, setPortraitDissolveReady, setEarthReady]);
+  }, [
+    shouldRenderCanvas,
+    reducedMotion,
+    motionEnabled,
+    webglFailed,
+    setCanvasReady,
+    setPortraitDissolveReady,
+    setDissolveStatus,
+    setEarthReady,
+  ]);
 
   useEffect(() => {
     const needsFallback =
@@ -205,11 +220,28 @@ export function SceneRoot() {
     };
   }, [isHomeRoute]);
 
+  useEffect(() => {
+    if (!isHomeRoute || !preloaderDone || !portraitDissolveReady) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setPostRevealSettled(true);
+    }, 450);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isHomeRoute, preloaderDone, portraitDissolveReady]);
+
   const showHeroPortrait = isHomeRoute && heroInView && shouldRenderCanvas;
   const mountHeroPortrait = isHomeRoute && (heroInView || activeSection === "hero" || activeSection === "about");
 
   const showAboutSphere = isHomeRoute && activeSection === "about";
-  const mountAboutSphere = isHomeRoute && (activeSection === "about" || activeSection === "hero" || activeSection === "projects");
+  // Defer Section 02 ContourSphere download/compile until Hero reveal interaction window settles (or user scrolls toward S2)
+  const mountAboutSphere =
+    isHomeRoute &&
+    (activeSection === "about" ||
+      activeSection === "projects" ||
+      postRevealSettled);
 
   const showProjectReveal = isHomeRoute && activeSection === "projects" && isDesktop;
   const mountProjectReveal =
@@ -271,21 +303,49 @@ export function SceneRoot() {
             fallback={null}
             onError={() => {
               setWebglFailed(true);
+              setDissolveStatus("na");
             }}
           >
             <Canvas
               camera={{ position: [0, 0, isDesktop ? 5.05 : 6.75], fov: 42 }}
               dpr={[1, 1.5]}
               frameloop={tabHidden ? "never" : "always"}
-              gl={{
-                antialias: true,
-                alpha: true,
-                powerPreference: "high-performance",
+              gl={(defaultProps) => {
+                const canvas = defaultProps.canvas;
+                const attrs: WebGLContextAttributes = {
+                  antialias: true,
+                  alpha: true,
+                  powerPreference: "high-performance",
+                };
+                if ("getContext" in canvas) {
+                  const ctx =
+                    (canvas.getContext("webgl2", attrs) as WebGL2RenderingContext | null) ||
+                    (canvas.getContext("webgl", attrs) as WebGLRenderingContext | null);
+                  if (!ctx) {
+                    queueMicrotask(() => {
+                      setWebglFailed(true);
+                      setDissolveStatus("na");
+                    });
+                    // Return a pending Promise cast as Renderer so R3F unmount cleanup exits cleanly without console noise
+                    return new Promise<THREE.WebGLRenderer>(() => {}) as unknown as THREE.WebGLRenderer;
+                  }
+                  return new THREE.WebGLRenderer({
+                    ...defaultProps,
+                    context: ctx,
+                    antialias: true,
+                    alpha: true,
+                    powerPreference: "high-performance",
+                  });
+                }
+                return new THREE.WebGLRenderer({
+                  ...defaultProps,
+                  antialias: true,
+                  alpha: true,
+                  powerPreference: "high-performance",
+                });
               }}
               onCreated={({ gl }) => {
-                markDissolve("canvas:created"); // [DIAG-TEMP]
                 useSceneStore.getState().setCanvasReady(true);
-                patchDissolveDiag({ canvasReady: true }); // [DIAG-TEMP]
                 cleanupContextListenersRef.current?.();
                 const el = gl.domElement;
                 const onLost = (event: Event) => {
@@ -311,7 +371,7 @@ export function SceneRoot() {
 
               {/* Hero GPU Point-Cloud Portrait Dissolve synced to #hero-portrait-stage */}
               {mountHeroPortrait && (
-                <DynamicPortraitDissolve
+                <PortraitDissolve
                   tier={gpuProfile.tier}
                   isMobile={!isDesktop}
                   reducedMotion={reducedMotion}
@@ -319,9 +379,11 @@ export function SceneRoot() {
                   visible={showHeroPortrait}
                   onReady={() => {
                     setPortraitDissolveReady(true);
-                    patchDissolveDiag({ portraitDissolveReady: true }); // [DIAG-TEMP]
+                    setDissolveStatus("ready");
                   }}
-                  onDispose={() => setPortraitDissolveReady(false)}
+                  onDispose={() => {
+                    setPortraitDissolveReady(false);
+                  }}
                 />
               )}
 
@@ -369,12 +431,14 @@ export function SceneRoot() {
                 />
               )}
 
-              {/* S8 — Subtle Global Grain & Vignette */}
-              <GrainOverlay
-                enabled={gpuProfile.tier === "high" || isDesktop}
-                grainOpacity={0.036}
-                vignetteStrength={0.1}
-              />
+              {/* S8 — Subtle Global Grain & Vignette (wait until Hero reveal interaction settles on Home) */}
+              {(!isHomeRoute || postRevealSettled) && (
+                <GrainOverlay
+                  enabled={gpuProfile.tier === "high" || isDesktop}
+                  grainOpacity={0.036}
+                  vignetteStrength={0.1}
+                />
+              )}
             </Canvas>
           </CanvasErrorBoundary>
         </div>
