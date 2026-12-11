@@ -12,6 +12,7 @@ import { useGpuTier } from "@/hooks/useGpuTier";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
+import { prewarmDissolveResources } from "@/lib/dissolvePrewarm";
 import { useSceneStore } from "@/lib/store";
 import styles from "./SceneRoot.module.scss";
 
@@ -71,10 +72,12 @@ export function SceneRoot() {
   const setUseStaticFallback = useSceneStore((s) => s.setUseStaticFallback);
   const setCanvasReady = useSceneStore((s) => s.setCanvasReady);
   const setPortraitDissolveReady = useSceneStore((s) => s.setPortraitDissolveReady);
+  const setDissolveStatus = useSceneStore((s) => s.setDissolveStatus);
   const setEarthReady = useSceneStore((s) => s.setEarthReady);
 
   useEffect(() => {
     markDissolve("sceneroot:mounted"); // [DIAG-TEMP]
+    void prewarmDissolveResources();
   }, []);
 
   const [tabHidden, setTabHidden] = useState(false);
@@ -110,10 +113,11 @@ export function SceneRoot() {
   }, [pathname]);
 
   useEffect(() => {
-    if (gpuProfile.ready && !gpuProfile.webglSupported) {
+    if (gpuProfile.ready && (!gpuProfile.webglSupported || !gpuProfile.webglViable)) {
       setWebglFailed(true);
+      setDissolveStatus("na");
     }
-  }, [gpuProfile.ready, gpuProfile.webglSupported, setWebglFailed]);
+  }, [gpuProfile.ready, gpuProfile.webglSupported, gpuProfile.webglViable, setWebglFailed, setDissolveStatus]);
 
   const shouldRenderCanvas =
     !isLabRoute &&
@@ -124,12 +128,24 @@ export function SceneRoot() {
     gpuProfile.webglViable;
 
   useEffect(() => {
+    if (reducedMotion || !motionEnabled || webglFailed) {
+      setDissolveStatus("na");
+    }
     if (!shouldRenderCanvas) {
       setCanvasReady(false);
       setPortraitDissolveReady(false);
       setEarthReady(false);
     }
-  }, [shouldRenderCanvas, setCanvasReady, setPortraitDissolveReady, setEarthReady]);
+  }, [
+    shouldRenderCanvas,
+    reducedMotion,
+    motionEnabled,
+    webglFailed,
+    setCanvasReady,
+    setPortraitDissolveReady,
+    setDissolveStatus,
+    setEarthReady,
+  ]);
 
   useEffect(() => {
     const needsFallback =
@@ -271,6 +287,7 @@ export function SceneRoot() {
             fallback={null}
             onError={() => {
               setWebglFailed(true);
+              setDissolveStatus("na");
             }}
           >
             <Canvas
@@ -319,9 +336,12 @@ export function SceneRoot() {
                   visible={showHeroPortrait}
                   onReady={() => {
                     setPortraitDissolveReady(true);
+                    setDissolveStatus("ready");
                     patchDissolveDiag({ portraitDissolveReady: true }); // [DIAG-TEMP]
                   }}
-                  onDispose={() => setPortraitDissolveReady(false)}
+                  onDispose={() => {
+                    setPortraitDissolveReady(false);
+                  }}
                 />
               )}
 
