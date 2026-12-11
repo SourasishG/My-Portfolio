@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { useSceneStore } from "@/lib/store";
 
 const DynamicSceneRoot = dynamic(
@@ -21,6 +22,10 @@ export function CanvasPortal() {
   const isHomeRoute = pathname === "/";
   const preloaderDone = useSceneStore((s) => s.preloaderDone);
   const [readyToMount, setReadyToMount] = useState(false);
+
+  useEffect(() => {
+    patchDissolveDiag({ preloaderDone }); // [DIAG-TEMP]
+  }, [preloaderDone]);
 
   useEffect(() => {
     if (!isHomeRoute || !preloaderDone || typeof window === "undefined") {
@@ -46,6 +51,7 @@ export function CanvasPortal() {
 
     const mountNow = () => {
       if (cancelled) return;
+      markDissolve("canvas-portal:trigger"); // [DIAG-TEMP]
       cleanupListeners();
       setReadyToMount(true);
     };

@@ -16,6 +16,7 @@ import { HERO_COPY } from "@/content/copy";
 import { SITE_IDENTITY, SOCIAL_LINKS } from "@/content/links";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { ensureGsapRegistered, gsap, ScrollTrigger } from "@/lib/gsap";
+import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { useSceneStore } from "@/lib/store";
 import styles from "./Hero.module.scss";
 
@@ -71,6 +72,7 @@ export function Hero() {
       const store = useSceneStore.getState();
       const applyScrollVars = (progress: number) => {
         store.setHeroMorph(progress);
+        patchDissolveDiag({ heroMorph: progress, scrollY: window.scrollY }); // [DIAG-TEMP]
         const stage = rotaryStageRef.current;
         if (!stage) return;
         // Fade compass rings and labels slightly as particles scatter; restore cleanly on scroll up
@@ -90,8 +92,12 @@ export function Hero() {
           end: "bottom top",
           scrub: true,
           onUpdate: (self) => applyScrollVars(self.progress),
-          onRefresh: (self) => applyScrollVars(self.progress),
+          onRefresh: (self) => {
+            markDissolve("scrolltrigger:refreshed"); // [DIAG-TEMP]
+            applyScrollVars(self.progress);
+          },
         });
+        markDissolve("scrolltrigger:created"); // [DIAG-TEMP]
         applyScrollVars(morphTrigger.progress);
       }, 100);
 

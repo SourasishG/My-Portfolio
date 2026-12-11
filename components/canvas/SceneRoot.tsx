@@ -11,6 +11,7 @@ import { GrainOverlay } from "@/components/canvas/GrainOverlay";
 import { useGpuTier } from "@/hooks/useGpuTier";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { markDissolve, patchDissolveDiag } from "@/lib/dissolveDiag"; // [DIAG-TEMP]
 import { useSceneStore } from "@/lib/store";
 import styles from "./SceneRoot.module.scss";
 
@@ -71,6 +72,10 @@ export function SceneRoot() {
   const setCanvasReady = useSceneStore((s) => s.setCanvasReady);
   const setPortraitDissolveReady = useSceneStore((s) => s.setPortraitDissolveReady);
   const setEarthReady = useSceneStore((s) => s.setEarthReady);
+
+  useEffect(() => {
+    markDissolve("sceneroot:mounted"); // [DIAG-TEMP]
+  }, []);
 
   const [tabHidden, setTabHidden] = useState(false);
   const [heroInView, setHeroInView] = useState(true);
@@ -278,7 +283,9 @@ export function SceneRoot() {
                 powerPreference: "high-performance",
               }}
               onCreated={({ gl }) => {
+                markDissolve("canvas:created"); // [DIAG-TEMP]
                 useSceneStore.getState().setCanvasReady(true);
+                patchDissolveDiag({ canvasReady: true }); // [DIAG-TEMP]
                 cleanupContextListenersRef.current?.();
                 const el = gl.domElement;
                 const onLost = (event: Event) => {
@@ -310,7 +317,10 @@ export function SceneRoot() {
                   reducedMotion={reducedMotion}
                   viewportSelector="#hero-portrait-stage"
                   visible={showHeroPortrait}
-                  onReady={() => setPortraitDissolveReady(true)}
+                  onReady={() => {
+                    setPortraitDissolveReady(true);
+                    patchDissolveDiag({ portraitDissolveReady: true }); // [DIAG-TEMP]
+                  }}
                   onDispose={() => setPortraitDissolveReady(false)}
                 />
               )}
